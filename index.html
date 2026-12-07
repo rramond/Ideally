@@ -168,6 +168,10 @@
         <button class="icon-btn cal-month-btn" id="cal-month" title="Month view" aria-pressed="false">
           <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v11M15 10v11M3 15.5h18"/></svg>
         </button>
+        <!-- 2k: project roadmap items on / off -->
+        <button class="icon-btn cal-month-btn" id="cal-roadmap" title="Show project roadmap items" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M5 3v18"/><path d="M5 5h11l-2 3 2 3H5"/><path d="M5 15h7"/></svg>
+        </button>
         <button class="ghost-btn" id="cal-today">Today</button>
         <button class="icon-btn" id="cal-prev" title="Previous week">
           <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
@@ -247,6 +251,12 @@
   <section class="view" id="view-projects">
     <canvas id="pj-canvas" aria-label="Projects: each circle is a project; click to open, right-click for more"></canvas>
     <p class="pj-hint" id="pj-hint">Create your first project with the <b>+</b></p>
+    <!-- 2j: every project's roadmap in one place -->
+    <button class="ghost-btn pj-all-btn" id="pj-all-btn" type="button" title="Every project's roadmap items in one place" hidden>
+      <svg viewBox="0 0 24 24"><path d="M5 3v18"/><path d="M5 5h11l-2 3 2 3H5"/><path d="M5 15h7"/></svg>
+      Roadmap
+    </button>
+    <div class="pj-page pj-all" id="pj-all" hidden></div>
     <!-- a project, full screen (2c, built by src/projects/projectPage.js) -->
     <div class="pj-page" id="pj-page" hidden></div>
   </section>

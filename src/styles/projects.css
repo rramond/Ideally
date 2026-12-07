@@ -84,6 +84,18 @@
 .pj-sticky .s-text[contenteditable="true"]:empty::before{content:""}
 .pj-sticky .s-text[contenteditable="true"]{outline:none}
 
+/* arrows between items (2i): the Vision board's .arrow / .a-handle look; a wide
+   invisible stroke under each line makes it easy to hit */
+.pj-arrow-layer{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.pj-ah path{fill:var(--dim)}
+.pj-ah.hot path{fill:var(--accent-bright)}
+.pj-arrow{cursor:pointer}
+.pj-arrow-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
+.pj-arrow .arrow{pointer-events:none}
+.pj-arrow:hover .arrow{stroke:var(--accent-bright);filter:drop-shadow(0 0 4px color-mix(in srgb, var(--glow) 70%, transparent))}
+.pj-board-stage.connecting,.pj-board-stage.connecting .pj-item{cursor:crosshair}
+.pj-item.link-from{outline:2px solid var(--accent);outline-offset:3px;box-shadow:var(--neon-strong)}
+
 /* a file on the board: a card, or the picture itself */
 .pj-bfile{
   display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:11px;cursor:grab;
@@ -153,7 +165,7 @@
 .tl-zoom-label{min-width:50px;text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
 
 .tl-scroll{
-  flex:1 1 60%;min-height:220px;overflow:auto;position:relative;
+  flex:1 1 60%;min-height:220px;overflow-x:scroll;overflow-y:auto;scrollbar-gutter:stable;position:relative;
   margin:0 22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);
   scrollbar-width:thin;user-select:none;
 }
@@ -191,16 +203,14 @@
   position:absolute;height:24px;display:flex;align-items:center;padding:0 10px;border-radius:7px;cursor:grab;
   background:color-mix(in srgb, var(--ic) 16%, var(--surface2));border:1px solid color-mix(in srgb, var(--ic) 55%, transparent);
   box-shadow:0 0 8px color-mix(in srgb, var(--ic) 22%, transparent);
-  font-size:12.5px;white-space:nowrap;color:var(--ink-bright);
+  font-size:12.5px;white-space:nowrap;color:var(--ink-bright);overflow:hidden;box-sizing:border-box;
   transition:box-shadow .12s,filter .12s;
 }
 .tl-chip:hover,.tl-chip:focus-visible{filter:brightness(1.12);box-shadow:0 0 16px color-mix(in srgb, var(--ic) 50%, transparent);outline:none;z-index:2}
-.tl-chip-label{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden}
-.tl-chip-label b{font-weight:600}
-.tl-chip-label small{font-family:var(--font-mono);font-size:10px;color:var(--ink-soft)}
-.tl-item.span .tl-chip{padding:0 8px}
-.tl-item.span .tl-chip.outside{background:color-mix(in srgb, var(--ic) 32%, var(--surface2))}
-.tl-chip.outside .tl-chip-label{position:absolute;left:calc(100% + 8px);overflow:visible;color:var(--ink)}
+.tl-chip-label{flex:1 1 auto;display:flex;align-items:baseline;gap:7px;min-width:0;overflow:hidden}
+.tl-chip-label b{flex:0 1 auto;min-width:0;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-chip-label small{flex:0 1000 auto;min-width:0;overflow:hidden;white-space:nowrap;font-family:var(--font-mono);font-size:10px;color:var(--ink-soft)}
+.tl-item.span .tl-chip{padding:0 7px}
 .tl-item.done .tl-chip{opacity:.55;filter:saturate(.6)}
 .tl-item.done .tl-chip:hover{opacity:.85}
 .tl-item.now .tl-chip{box-shadow:0 0 14px color-mix(in srgb, var(--ic) 55%, transparent)}
@@ -451,3 +461,32 @@ body.rm-dragging,body.rm-dragging *{cursor:grabbing !important}
 .fl-preview-card img{max-width:100%;max-height:calc(90vh - 70px);object-fit:contain;border-radius:8px;display:block;margin:0 auto}
 .fl-preview-card figcaption{display:flex;align-items:center;gap:12px}
 .fl-preview-card .fl-name{flex:1;font-size:13.5px}
+
+/* ============ 2j: the combined roadmap (every project) ============ */
+.pj-all-btn{
+  position:absolute;top:18px;right:22px;z-index:3;display:inline-flex;align-items:center;gap:7px;
+  background:color-mix(in srgb, var(--bg) 70%, transparent);backdrop-filter:blur(4px);
+}
+.pj-all-btn[hidden]{display:none}
+.pj-all-btn svg,.pj-all-icon svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.pj-all-icon{
+  width:34px;height:34px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;color:var(--pc);
+  border:1px solid color-mix(in srgb, var(--pc) 45%, transparent);
+  box-shadow:0 0 16px color-mix(in srgb, var(--pc) 30%, transparent);
+}
+.pj-all-icon svg{width:17px;height:17px}
+/* which project an item belongs to */
+.rm-project{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:1px 8px 1px 6px;border-radius:5px;font-size:11.5px;font-weight:600;line-height:1.5;
+  color:var(--ink);background:color-mix(in srgb, var(--pjc) 16%, transparent);border:1px solid color-mix(in srgb, var(--pjc) 55%, transparent)}
+.rm-project i{width:8px;height:8px;border-radius:2px;flex-shrink:0;background:var(--pjc);box-shadow:0 0 6px var(--pjc)}
+.rm-project span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+.rm-card.of-project{border-left:3px solid var(--pjc)}
+.tl-project-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0;align-self:center;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.rm-target-sel{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--bg);font-size:12.5px;cursor:pointer;max-width:170px}
+.rm-target-sel[hidden]{display:none}
+.rm-p-project{display:inline-flex;align-items:center;gap:5px;color:var(--pc)}
+.rm-p-project i{width:7px;height:7px;border-radius:2px;background:var(--pc)}
+/* the combined toolbar carries one more control (the project for new items): keep it on one line */
+.rm-head-all .tl-prog-bar{width:70px}
+.rm-head-all .rm-search{width:118px}
+.rm-head-all .rm-target-sel{max-width:130px}

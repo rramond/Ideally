@@ -1,7 +1,7 @@
 import { store } from '../lib/storage.js';
 import { showContextMenu } from '../lib/contextMenu.js';
 import { HORIZONS, STATUSES, goalOf, itemRange, progressOf, byOrder,
-         statusChip, horizonChip, goalChip, dateChip, progressBar } from './roadmap.js';
+         statusChip, horizonChip, goalChip, dateChip, progressBar, projectChip } from './roadmap.js';
 
 /* ============================================================
    ROADMAP · LIST (2h) — every item as a table row, like your
@@ -29,11 +29,17 @@ const COLS = [
 const GROUPS = [['none', 'No grouping'], ['horizon', 'Group: Roadmap'], ['status', 'Group: Status'], ['goal', 'Group: Goal']];
 
 export function mountList(host, ctx){
-  const prefs = { sort: 'horizon', dir: 1, group: 'none', ...store.get('ideally.roadmapList', {}) };
-  const savePrefs = () => store.set('ideally.roadmapList', prefs);
+  /* the combined roadmap (2j) adds a Project column and grouping, and keeps its own choices */
+  const cols = ctx.combined ? [COLS[0], { key: 'project', label: 'Project' }, ...COLS.slice(1)] : COLS;
+  const groups = ctx.combined ? [...GROUPS, ['project', 'Group: Project']] : GROUPS;
+  const prefKey = ctx.combined ? 'ideally.allRoadmapList' : 'ideally.roadmapList';
+  const prefs = { sort: 'horizon', dir: 1, group: 'none', ...store.get(prefKey, {}) };
+  if (!cols.some(c => c.key === prefs.sort)) prefs.sort = 'horizon';
+  if (!groups.some(([v]) => v === prefs.group)) prefs.group = 'none';
+  const savePrefs = () => store.set(prefKey, prefs);
 
   const groupSel = el('select', 'rm-in rm-group-sel');
-  GROUPS.forEach(([v, l]) => groupSel.appendChild(new Option(l, v)));
+  groups.forEach(([v, l]) => groupSel.appendChild(new Option(l, v)));
   groupSel.value = prefs.group;
   groupSel.addEventListener('change', () => { prefs.group = groupSel.value; savePrefs(); render(); });
   ctx.slot.appendChild(groupSel);
@@ -44,12 +50,14 @@ export function mountList(host, ctx){
   host.appendChild(scroll);
   let typing = false;
 
-  const docCount = it => it.docs.filter(d => d.kind === 'url' || (ctx.project().files || []).some(f => f.id === d.fileId)).length;
+  const pOf = it => ctx.projectOf(it) || {};
+  const docCount = it => it.docs.filter(d => d.kind === 'url' || (pOf(it).files || []).some(f => f.id === d.fileId)).length;
   const keyOf = {
     name: it => it.name.toLowerCase(),
+    project: it => (pOf(it).name || '').toLowerCase(),
     horizon: it => HORIZONS.findIndex(h => h.id === it.horizon) * 1e6 + it.order,
     status: it => STATUSES.findIndex(s => s.id === it.status),
-    goal: it => (goalOf(ctx.project(), it) || { name: '￿' }).name.toLowerCase(),
+    goal: it => (goalOf(pOf(it), it) || { name: '￿' }).name.toLowerCase(),
     date: it => itemRange(it.when)[0],
     progress: it => { const p = progressOf(it); return p ? p.done / p.total : -1; },
     docs: docCount
@@ -61,10 +69,9 @@ export function mountList(host, ctx){
 
   function render(){
     table.innerHTML = '';
-    const p = ctx.project();
     /* head */
     const thead = el('thead'), hr = el('tr');
-    COLS.forEach(c => {
+    cols.forEach(c => {
       const th = el('th', 'rm-th-' + c.key + (prefs.sort === c.key ? ' sorted' : ''));
       const b = el('button', 'rm-th-btn', c.label + (prefs.sort === c.key ? (prefs.dir > 0 ? ' ↑' : ' ↓') : ''));
       b.type = 'button';
@@ -85,25 +92,26 @@ export function mountList(host, ctx){
     const groups = prefs.group === 'none' ? [{ label: null, items }]
       : prefs.group === 'horizon' ? HORIZONS.map(h => ({ label: h.label, cls: 'rm-h-' + h.id, items: items.filter(i => i.horizon === h.id) }))
       : prefs.group === 'status' ? STATUSES.map(s => ({ label: s.label, color: s.color, items: items.filter(i => i.status === s.id) }))
-      : [...(p.goals || []).map(g => ({ label: g.name, color: g.color, items: items.filter(i => i.goalId === g.id) })),
-         { label: 'No goal', items: items.filter(i => !goalOf(p, i)) }];
+      : prefs.group === 'project' ? ctx.projects().map(pr => ({ label: pr.name, color: pr.color, items: items.filter(i => pOf(i).id === pr.id) }))
+      : [...ctx.goals().map(g => ({ label: ctx.combined ? g.name + ' · ' + g.project.name : g.name, color: g.color, items: items.filter(i => i.goalId === g.id) })),
+         { label: 'No goal', items: items.filter(i => !goalOf(pOf(i), i)) }];
     groups.forEach(g => {
       if (g.label != null){
         if (!g.items.length) return;
         const tr = el('tr', 'rm-group-row');
         const td = el('td');
-        td.colSpan = COLS.length;
+        td.colSpan = cols.length;
         const dot = el('i', 'rm-group-dot' + (g.cls ? ' ' + g.cls : ''));
         if (g.color) dot.style.background = g.color;
         td.append(dot, el('span', null, g.label), el('span', 'rm-group-count', String(g.items.length)));
         tr.appendChild(td);
         tbody.appendChild(tr);
       }
-      g.items.forEach(it => tbody.appendChild(row(it, p)));
+      g.items.forEach(it => tbody.appendChild(row(it, pOf(it))));
     });
     if (!items.length){
       const tr = el('tr', 'rm-empty-row'), td = el('td', null, ctx.filtering() ? 'No items match the search / filter.' : 'No items yet — add the first one below, or with + Item.');
-      td.colSpan = COLS.length;
+      td.colSpan = cols.length;
       tr.appendChild(td);
       tbody.appendChild(tr);
     }
@@ -117,6 +125,7 @@ export function mountList(host, ctx){
     tr.tabIndex = 0;
     const td = (cls, ...kids) => { const c = el('td', cls); kids.filter(Boolean).forEach(k => c.append(k)); tr.appendChild(c); return c; };
     td('rm-td-name', el('span', 'rm-row-name', it.name));
+    if (ctx.combined) td('rm-td-project', p.id ? projectChip(p) : el('span', 'rm-none', '—'));
     const hc = horizonChip(it); hc.classList.add('clickable'); hc.dataset.edit = 'horizon'; hc.title = 'Change';
     td('', hc);
     const sc = statusChip(it); sc.classList.add('clickable'); sc.dataset.edit = 'status'; sc.title = 'Change';
@@ -133,7 +142,7 @@ export function mountList(host, ctx){
   function createRow(){
     const tr = el('tr', 'rm-create-row');
     const td = el('td');
-    td.colSpan = COLS.length;
+    td.colSpan = cols.length;
     if (!typing){
       const b = el('button', 'rm-add-btn', '+ Create');
       b.type = 'button';

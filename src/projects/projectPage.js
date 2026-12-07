@@ -1,4 +1,4 @@
-import { back, anyPopupOpen } from '../lib/history.js';
+import { back, go, anyPopupOpen } from '../lib/history.js';
 import { toast } from '../lib/toast.js';
 import { attachColorWheel } from '../colorWheel.js';
 import { getProject, saveProject, deleteProject, onProjectsChange, stickyCount } from './projects.js';
@@ -41,6 +41,15 @@ const editing = () => { const a = document.activeElement; return a && (/INPUT|TE
 
 let openId = null, section = null, mounted = null, destroyWheel = null;
 let ui = null;   // { drop, name, stats, content, dropZone }
+let pending = null;   // { projectId, itemId }: open on the Roadmap with this item (2k)
+
+/* 2k: from the calendar — open the project on its Roadmap, the item in the side panel */
+export function openRoadmapItem(projectId, itemId){
+  if (!getProject(projectId)) return;
+  pending = { projectId, itemId };
+  go({ view: 'projects', calMode: false, blocks: false, periods: false, reminders: false, types: false, typeId: null, projectId });
+  pending = null;
+}
 
 /* called by projectsView.js: show the project's page (origin: the droplet it opens from), or hide it */
 export function showProjectPage(id, origin){
@@ -51,7 +60,8 @@ export function showProjectPage(id, origin){
   sidebar.classList.toggle('project-mode', !!id);
   if (!id) return;
   build();
-  openSection('board');
+  if (pending && pending.projectId === id) openSection('timeline', { openItem: pending.itemId });
+  else openSection('board');
   refresh();
   if (origin && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     const R = Math.hypot(Math.max(origin.x, page.clientWidth - origin.x), Math.max(origin.y, page.clientHeight - origin.y));
@@ -122,14 +132,14 @@ function build(){
   });
 }
 
-function openSection(id){
+function openSection(id, opts){
   if (!ui || id === section) return;
   if (mounted) mounted.destroy();
   section = id;
   navBtns.forEach(b => b.classList.toggle('active', b.dataset.sec === id));
   ui.content.innerHTML = '';
   ui.content.className = 'pj-content pj-sec-' + id;
-  mounted = SECTIONS[id].mount(ui.content, openId);
+  mounted = SECTIONS[id].mount(ui.content, openId, opts);
 }
 
 /* the side panel (index.html, .nav-project) */
@@ -173,6 +183,7 @@ window.addEventListener('keydown', e => {
     if (!document.activeElement.isContentEditable) document.activeElement.blur();   // contentEditable fields handle Esc themselves
     return;
   }
+  if (mounted && mounted.escape && mounted.escape()){ e.preventDefault(); return; }   // the section's own Esc (2i: Connect mode, a selected arrow)
   back();
 }, true);
 

@@ -7,6 +7,7 @@ import { openEventEditor } from './eventEditor.js';
 import { openPeriodEditor } from './periodEditor.js';
 import { openReminderEditor } from './reminderEditor.js';
 import { openDayDetails } from './dayDetails.js';
+import { roadmapOn, markTitle, openMark } from './roadmapMarkers.js';
 
 /* ============================================================
    MONTH VIEW — one month at once, Monday first (4–6 week rows).
@@ -53,6 +54,22 @@ export function renderMonth(monthEl, monthStart, selectedDate, onSelect){
 
     const head = el('div', 'mo-head');
     head.appendChild(el('span', 'mo-num rem-hit', String(d.getDate())));
+    /* 2k: the day's dated roadmap items, as small markers in their project's color
+       (a span: a bar that runs on into the next days) */
+    const marks = roadmapOn(dStr);
+    if (marks.length){
+      const box = el('span', 'mo-rmk-box rem-hit');
+      marks.slice(0, 4).forEach(m => {
+        const k = el('i', 'mo-rmk' + (m.start === m.end ? ' mile' : ' span') + (m.item.status === 'done' ? ' done' : '') +
+                         (dStr === m.start ? ' starts' : '') + (dStr === m.end ? ' ends' : ''));
+        k.style.setProperty('--pjc', m.project.color);
+        k.title = markTitle(m);
+        k.addEventListener('click', e => { e.stopPropagation(); openMark(m); });
+        box.appendChild(k);
+      });
+      if (marks.length > 4) box.appendChild(el('span', 'mo-rmk-more', '+' + (marks.length - 4)));
+      head.appendChild(box);
+    }
     const periods = periodsOn(dStr);
     if (periods.length){
       head.classList.add('in-period');

@@ -13,6 +13,8 @@ import { onRemindersChange, getReminder, deleteReminder } from './reminders.js';
 import { addStickers, layoutStickers, hideTag as hideReminderTag } from './reminderStickers.js';
 import { openReminderEditor } from './reminderEditor.js';
 import { renderMonth, fitPills, monthContextMenu } from './monthView.js';
+import { roadmapBetween, roadmapLanes, markTitle, openMark, wireRoadmapToggle, roadmapSignature } from './roadmapMarkers.js';
+import { onProjectsChange } from '../projects/projects.js';
 
 /* ============================================================
    CALENDAR — day columns, 1 to 7 at once (EXTRAS 3.bh): a full
@@ -191,6 +193,9 @@ function renderWeek(){
     if (lane < 0){ lane = laneEnds.length; laneEnds.push(p.end); } else laneEnds[lane] = p.end;
     laneOf.set(p.id, lane);
   });
+  /* 2k: the projects' roadmap items with exact dates, as all-day bars under the headers */
+  const marks = roadmapBetween(isoDate(weekStart), isoDate(lastShown()));
+  const markLanes = roadmapLanes(marks);
 
   for (let i = 0; i < dayCount; i++){
     const d = addDays(weekStart, i);
@@ -354,12 +359,49 @@ function renderWeek(){
       }
       col.appendChild(bands);
     }
-    col.append(head, body);
+    col.appendChild(head);
+    if (markLanes.lanes) col.appendChild(roadmapRow(dStr, i, marks, markLanes));
+    col.appendChild(body);
     weekEl.appendChild(col);
   }
   layoutStickers(weekEl);
   restoreScroll();
   updateNowLine();
+}
+
+/* 2k: one day's slots of the roadmap row — a bar per lane where an item covers the
+   day; the name shows on the item's first shown day, stretched over the days it
+   still covers in view */
+function roadmapRow(dStr, i, marks, { lanes, laneOf }){
+  const row = document.createElement('div');
+  row.className = 'day-roadmap';
+  const first = isoDate(weekStart), last = isoDate(lastShown());
+  for (let l = 0; l < lanes; l++){
+    const slot = document.createElement('div');
+    slot.className = 'rmk-slot';
+    const m = marks.find(x => laneOf.get(x.item.id) === l && x.start <= dStr && dStr <= x.end);
+    if (m){
+      const done = m.item.status === 'done';
+      slot.classList.add('rmk', m.start === m.end ? 'mile' : 'span');
+      if (done) slot.classList.add('done');
+      if (dStr === m.start) slot.classList.add('starts');
+      if (dStr === m.end) slot.classList.add('ends');
+      slot.style.setProperty('--pjc', m.project.color);
+      slot.title = markTitle(m);
+      /* the label: on the first shown day of the item, as wide as the days it covers from there */
+      if (dStr === (m.start < first ? first : m.start)){
+        const daysLeft = Math.min(dayCount - i, Math.round((parseIso(m.end < last ? m.end : last) - parseIso(dStr)) / 86400000) + 1);
+        const label = document.createElement('span');
+        label.className = 'rmk-label';
+        label.style.width = 'calc(' + daysLeft * 100 + '% + ' + (daysLeft - 1) + 'px - 10px)';
+        label.textContent = (done ? '✓ ' : '') + m.item.name;
+        slot.appendChild(label);
+      }
+      slot.addEventListener('click', e => { e.stopPropagation(); openMark(m); });
+    }
+    row.appendChild(slot);
+  }
+  return row;
 }
 
 /* resizing an event from a flexible time block: the dragged edge snaps to
@@ -690,4 +732,12 @@ new ResizeObserver(() => { if (monthMode){ fitPills(monthEl); layoutStickers(mon
 onEventsChange(renderWeek);
 onPeriodsChange(renderWeek);
 onRemindersChange(renderWeek);
+/* 2k: project roadmap items — on / off from the calendar bar, redrawn when a project changes */
+wireRoadmapToggle(document.getElementById('cal-roadmap'), renderWeek);
+let roadmapSig = roadmapSignature();
+onProjectsChange(() => {
+  /* projects save often (a board's pan / zoom): redraw only when a dated item changed */
+  const sig = roadmapSignature();
+  if (sig !== roadmapSig){ roadmapSig = sig; renderWeek(); }
+});
 renderWeek();

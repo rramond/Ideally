@@ -411,3 +411,44 @@ body.tb-dragging,body.tb-dragging *{cursor:grabbing !important}
 .mo-cell .rem-stickers{z-index:2}
 .mo-cell.other .rem-stickers{opacity:.5}
 .mo-cell.past .rem-stickers{opacity:.75}
+
+/* ============ 2k: project roadmap items (all-day markers) ============ */
+/* week: a row of bars under the day headers, one per overlapping item */
+.day-roadmap{display:flex;flex-direction:column;gap:2px;padding:3px 0;border-bottom:1px solid var(--line);background:var(--bg)}
+.rmk-slot{height:16px;position:relative}
+.rmk{
+  margin-right:-1px;cursor:pointer;
+  background:color-mix(in srgb, var(--pjc) 32%, transparent);
+  border-top:1px solid color-mix(in srgb, var(--pjc) 70%, transparent);border-bottom:1px solid color-mix(in srgb, var(--pjc) 70%, transparent);
+  transition:filter .12s;
+}
+.rmk.starts{margin-left:4px;border-left:3px solid var(--pjc);border-top-left-radius:4px;border-bottom-left-radius:4px}
+.rmk.ends{margin-right:4px;border-right:1px solid color-mix(in srgb, var(--pjc) 70%, transparent);border-top-right-radius:4px;border-bottom-right-radius:4px}
+.rmk.mile{box-shadow:0 0 8px color-mix(in srgb, var(--pjc) 40%, transparent)}
+.rmk:hover{filter:brightness(1.3)}
+.rmk.done{opacity:.45}
+.rmk-label{
+  position:absolute;left:5px;top:0;z-index:2;pointer-events:none;
+  font-size:10.5px;font-weight:600;line-height:14px;color:var(--ink-bright);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.rmk.done .rmk-label{text-decoration:line-through}
+/* month: small markers beside the day number */
+.mo-head{gap:6px}
+.mo-rmk-box{display:flex;align-items:center;gap:3px;margin-left:auto;min-width:0}
+.mo-rmk{display:block;width:12px;height:6px;border-radius:2px;cursor:pointer;background:var(--pjc);box-shadow:0 0 5px color-mix(in srgb, var(--pjc) 55%, transparent)}
+.mo-rmk.mile{width:7px;height:7px;border-radius:1px;transform:rotate(45deg)}
+.mo-rmk.span:not(.starts){border-top-left-radius:0;border-bottom-left-radius:0}
+.mo-rmk.span:not(.ends){border-top-right-radius:0;border-bottom-right-radius:0}
+.mo-rmk.done{opacity:.4}
+.mo-rmk:hover{filter:brightness(1.3)}
+.mo-rmk-more{font-family:var(--font-mono);font-size:9.5px;color:var(--muted)}
+.mo-cell.other .mo-rmk-box{opacity:.45}
+/* day details */
+.dd-roadmap{border-left:3px solid var(--pjc)}
+.dd-roadmap.done .dd-title{text-decoration:line-through;opacity:.7}
+.dd-rm-mark{width:10px;height:10px;border-radius:2px;flex-shrink:0;background:var(--pjc);box-shadow:0 0 6px var(--pjc)}
+.dd-rm-mark.mile{transform:rotate(45deg) scale(.85)}
+.dd-rm-status{font-size:10.5px;font-weight:600;padding:0 6px;border-radius:4px;line-height:1.6;color:var(--ink);background:color-mix(in srgb, var(--sc) 28%, transparent);border:1px solid color-mix(in srgb, var(--sc) 60%, transparent)}
+.dd-roadmap{--tc:var(--pjc)}
+.dd-roadmap .dd-item-top{align-items:center}

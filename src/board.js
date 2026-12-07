@@ -1,6 +1,7 @@
 import { store } from './lib/storage.js';
 import { uid, clamp, shade } from './lib/utils.js';
 import { attachColorWheel } from './colorWheel.js';
+import { sideAnchors, arrowD, pointBox } from './lib/arrows.js';
 import { sanitizeHtml, stripStyle, styleRange, rangeEvery, rangeStartElement, rgbToHex } from './lib/richText.js';
 
 /* ============================================================
@@ -9,7 +10,6 @@ import { sanitizeHtml, stripStyle, styleRange, rangeEvery, rangeStartElement, rg
 ============================================================ */
 const DEFAULT_STICKY_COLOR = '#FFD84D';
 const MIN_W = 150, MIN_H = 130, MAX_W = 460, MAX_H = 440;
-const ARROW_GAP = 12;
 const TITLE_FONT = 32, TITLE_MIN_FONT = 12, TITLE_MAX_FONT = 160;
 
 let stickies = store.get('ideally.stickies', []);
@@ -105,40 +105,8 @@ attachColorWheel(colorSwatch, () => activeColor, hex => {
   store.set('ideally.activeColor', hex);
 });
 
-/* ---- arrow geometry: lock to facing-side midpoints, gap kept ---- */
-function sideAnchors(a, b){
-  const ca = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
-  const cb = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-  const dx = cb.x - ca.x, dy = cb.y - ca.y;
-  let p1, p2, n1, n2;
-  if (Math.abs(dx) >= Math.abs(dy)){
-    if (dx >= 0){
-      p1 = { x: a.x + a.w + ARROW_GAP, y: ca.y }; n1 = { x: 1, y: 0 };
-      p2 = { x: b.x - ARROW_GAP,       y: cb.y }; n2 = { x: -1, y: 0 };
-    } else {
-      p1 = { x: a.x - ARROW_GAP,       y: ca.y }; n1 = { x: -1, y: 0 };
-      p2 = { x: b.x + b.w + ARROW_GAP, y: cb.y }; n2 = { x: 1, y: 0 };
-    }
-  } else {
-    if (dy >= 0){
-      p1 = { x: ca.x, y: a.y + a.h + ARROW_GAP }; n1 = { x: 0, y: 1 };
-      p2 = { x: cb.x, y: b.y - ARROW_GAP };       n2 = { x: 0, y: -1 };
-    } else {
-      p1 = { x: ca.x, y: a.y - ARROW_GAP };       n1 = { x: 0, y: -1 };
-      p2 = { x: cb.x, y: b.y + b.h + ARROW_GAP }; n2 = { x: 0, y: 1 };
-    }
-  }
-  return { p1, p2, n1, n2 };
-}
-function arrowD(a, b){
-  const { p1, p2, n1, n2 } = sideAnchors(a, b);
-  const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-  const k = clamp(dist * 0.35, 24, 110);
-  const c1 = { x: p1.x + n1.x * k, y: p1.y + n1.y * k };
-  const c2 = { x: p2.x + n2.x * k, y: p2.y + n2.y * k };
-  return 'M ' + p1.x + ' ' + p1.y + ' C ' + c1.x + ' ' + c1.y + ', ' + c2.x + ' ' + c2.y + ', ' + p2.x + ' ' + p2.y;
-}
-const fakeSticky = p => ({ x: p.x - 1, y: p.y - 1, w: 2, h: 2 });
+/* ---- arrow geometry: src/lib/arrows.js ---- */
+const fakeSticky = pointBox;
 
 export function renderArrows(){
   arrowPaths.innerHTML = '';

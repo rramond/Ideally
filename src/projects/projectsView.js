@@ -7,6 +7,7 @@ import { getProjects, getProject, contentCount, deleteProject, onProjectsChange 
 import { openProjectEditor } from './projectEditor.js';
 import { showProjectPage } from './projectPage.js';
 import { playEntry } from './entryFx.js';
+import { showAllRoadmap, ALL_PROJECTS } from './allRoadmap.js';
 
 /* ============================================================
    PROJECTS HOMEPAGE (2b) — every project is a glassy droplet
@@ -22,6 +23,7 @@ const canvas = document.getElementById('pj-canvas');
 const ctx = canvas.getContext('2d');
 const hintEl = document.getElementById('pj-hint');
 const page = document.getElementById('pj-page');
+const allBtn = document.getElementById('pj-all-btn');
 
 const PLUS = '+';                 // id of the "new project" droplet
 const PULL = 2.4;                 // pull toward the center (per second), near the middle
@@ -75,6 +77,7 @@ function sync(scatter){
     return n;
   });
   hintEl.hidden = getProjects().length > 0;
+  allBtn.hidden = !getProjects().length;
 }
 
 function resize(){
@@ -377,9 +380,20 @@ function openProject(id){
 }
 
 /* ---- called by main.js on every navigation step ---- */
+allBtn.addEventListener('click', () => go({ projectId: ALL_PROJECTS }));
+
 export function applyProjectsState(isActive, projectId, entering){
   active = isActive;
-  if (!isActive){ stop(); setHovered(null); press = dragging = null; showProjectPage(null); return; }
+  if (!isActive){ stop(); setHovered(null); press = dragging = null; showProjectPage(null); showAllRoadmap(false); return; }
+  /* 2j: the combined roadmap, over the droplets */
+  const all = projectId === ALL_PROJECTS;
+  showAllRoadmap(all);
+  if (all){
+    showProjectPage(null);
+    stop(); setHovered(null); press = dragging = null;
+    if (entering) playEntry(view);
+    return;
+  }
   const p = projectId ? getProject(projectId) : null;
   showProjectPage(p ? p.id : null, p && !entering ? openFrom : null);
   openFrom = null;

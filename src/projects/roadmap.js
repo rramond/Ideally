@@ -123,6 +123,14 @@ export function goalChip(g){
   c.append(dot, el('span', null, g.name));
   return c;
 }
+/* the combined roadmap (2j): which project an item belongs to */
+export function projectChip(p){
+  const c = el('span', 'rm-project');
+  c.style.setProperty('--pjc', p.color);
+  c.append(el('i'), el('span', null, p.name));
+  c.title = p.name;
+  return c;
+}
 export function dateChip(it){ return el('span', 'rm-date' + (it.when.kind !== 'day' ? ' rough' : ''), whenLabel(it.when)); }
 export function progressBar(it, withText = true){
   const pr = progressOf(it);

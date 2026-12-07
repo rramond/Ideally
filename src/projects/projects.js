@@ -10,9 +10,10 @@ import { normalizeItem } from './roadmap.js';
      timeline: [roadmap items],                                (2d, 2h) see roadmap.js
      goals:    [{ id, name, color }],                          (2h) the roadmap's goal tags
      files:    [{ id, name, size, type, added }],              (2e) contents in fileStore.js
-     board:    { items: [...], view: { x, y, z } } }           (2f) the whiteboard:
+     board:    { items: [...], arrows: [...], view: { x, y, z } } }   (2f) the whiteboard:
        sticky { id, kind: 'sticky', x, y, w, h, color, text }
        file   { id, kind: 'file', fileId, x, y, w, h }        a card for one of `files`
+       arrow  { id, from, to }                                (2i) item ids
    contentCount() feeds the droplet sizes.
 ============================================================ */
 let projects = store.get('ideally.projects', []);
@@ -26,10 +27,14 @@ let projects = store.get('ideally.projects', []);
   if (upgraded) store.set('ideally.projects', projects);
 }
 const listeners = [];
-export const onProjectsChange = fn => listeners.push(fn);
+/* returns a function that stops listening */
+export const onProjectsChange = fn => {
+  listeners.push(fn);
+  return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); };
+};
 function persist(){
   store.set('ideally.projects', projects);
-  listeners.forEach(fn => fn());
+  [...listeners].forEach(fn => fn());
 }
 
 export const getProjects = () => projects;

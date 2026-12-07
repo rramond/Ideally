@@ -5,6 +5,7 @@ import { toast } from '../lib/toast.js';
 import { attachColorWheel } from '../colorWheel.js';
 import { getProject, updateProject } from './projects.js';
 import { getFileBlob } from './fileStore.js';
+import { sideAnchors, arrowD, pointBox } from '../lib/arrows.js';
 import { addFiles, openFile, downloadFile, deleteFile, sizeLabel, extOf, isImage, kindColor } from './projectFiles.js';
 
 /* ============================================================
@@ -23,7 +24,14 @@ import { addFiles, openFile, downloadFile, deleteFile, sizeLabel, extOf, isImage
    - drag to move, the corner grip resizes (images keep their
      shape), drag empty space to pan, wheel zooms, the % pill resets;
      Delete / Backspace removes the selected item
+   - arrows (2i), like the Vision board's Connect: Connect, then
+     click two items (or right-click one → Connect from here). Click
+     an arrow to select it (drag its round ends onto another item to
+     re-anchor), double-click or Delete removes it; right-click:
+     Reverse / Delete. Removing an item removes its arrows.
 ============================================================ */
+const SVGNS = 'http://www.w3.org/2000/svg';
+let markerSeq = 0;
 const STICKY = { w: 190, h: 170, minW: 120, minH: 100, maxW: 560, maxH: 560 };
 const CARD = { w: 230, h: 70, minW: 160, minH: 60, maxW: 600, maxH: 300 };
 const IMG = { w: 260, minW: 80, maxW: 1000 };
@@ -60,6 +68,7 @@ export function mountBoard(root, projectId){
     return b;
   };
   const stickyBtn = tool('Sticky', 'New sticky (or double-click the board)', '<path d="M12 5v14M5 12h14"/>');
+  const connectBtn = tool('Connect', 'Link two items with an arrow: click one, then the other', '<path d="M5 19L17 7"/><path d="M10 6h7v7"/>');
   const pick = el('div', 'color-pick');
   const swatch = el('button', 'swatch');
   swatch.type = 'button';
@@ -72,7 +81,7 @@ export function mountBoard(root, projectId){
   pill.title = 'Reset view';
   const input = el('input');
   input.type = 'file'; input.multiple = true; input.hidden = true;
-  head.append(el('span', 'nav-label', 'Board'), stickyBtn, pick, fileBtn, placeBtn, pill, input);
+  head.append(el('span', 'nav-label', 'Board'), stickyBtn, pick, fileBtn, placeBtn, connectBtn, pill, input);
 
   const stage = el('div', 'board-stage pj-board-stage');
   const world = el('div', 'board-world pj-board-world');
@@ -80,6 +89,19 @@ export function mountBoard(root, projectId){
   empty.append(el('span', 'be-big', 'A blank whiteboard.'), el('span', null, 'Double-click to add a sticky, or drop files here.'));
   stage.append(world, empty);
   root.append(head, stage);
+
+  /* the arrow layer (2i): behind the items, in board coordinates */
+  const mk = 'pj-ah-' + (++markerSeq);
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('class', 'pj-arrow-layer');
+  svg.innerHTML =
+    '<defs>' +
+      '<marker id="' + mk + '" class="pj-ah" markerWidth="9" markerHeight="8" refX="7.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L8,4 L0.5,7.5 Z"/></marker>' +
+      '<marker id="' + mk + '-hot" class="pj-ah hot" markerWidth="9" markerHeight="8" refX="7.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L8,4 L0.5,7.5 Z"/></marker>' +
+    '</defs>';
+  const arrowG = document.createElementNS(SVGNS, 'g');
+  const handleG = document.createElementNS(SVGNS, 'g');
+  svg.append(arrowG, handleG);
 
   /* ---- view: pan + zoom ---- */
   const view = { x: 0, y: 0, z: 1, ...board().view };
@@ -89,6 +111,7 @@ export function mountBoard(root, projectId){
     stage.style.backgroundSize = (26 * view.z) + 'px ' + (26 * view.z) + 'px';
     stage.style.backgroundPosition = view.x + 'px ' + view.y + 'px';
     pill.textContent = Math.round(view.z * 100) + '%';
+    renderHandles();     // they keep their size on screen
   }
   const flushView = () => {
     if (!viewTimer) return;
@@ -180,6 +203,7 @@ export function mountBoard(root, projectId){
         if (!it.h && pic.naturalWidth){        // first time: take the picture's shape
           it.h = Math.round(it.w * pic.naturalHeight / pic.naturalWidth);
           place(d, it);
+          updateArrows();
           save();
         }
       };
@@ -194,20 +218,132 @@ export function mountBoard(root, projectId){
     /* file cards whose file was deleted are dropped */
     const before = b.items.length;
     b.items = b.items.filter(it => it.kind !== 'file' || fileMeta(it.fileId));
-    if (b.items.length !== before) save();
+    /* … and so are arrows that lost an end */
+    const ids = new Set(b.items.map(i => i.id));
+    const arrowsBefore = (b.arrows || []).length;
+    b.arrows = (b.arrows || []).filter(a => ids.has(a.from) && ids.has(a.to));
+    if (b.items.length !== before || b.arrows.length !== arrowsBefore) save();
+    world.appendChild(svg);
     b.items.forEach(it => {
       const d = it.kind === 'sticky' ? buildSticky(it) : buildFile(it, fileMeta(it.fileId));
       d.dataset.id = it.id;
       d.classList.toggle('selected', it.id === selected);
+      d.classList.toggle('link-from', it.id === connect.from);
       place(d, it);
       world.appendChild(d);
       els.set(it.id, d);
     });
     empty.hidden = b.items.length > 0;
+    renderArrows();
   }
   const find = id => board().items.find(i => i.id === id);
 
+  /* ---- arrows (2i) ---- */
+  const arrows = () => board().arrows || (board().arrows = []);
+  let selArrow = null;                       // id of the selected arrow
+  const connect = { on: false, from: null }; // Connect mode, and the item it starts from
+  /* an item's box on the board (an image's height is known once it has loaded) */
+  const boxOf = id => {
+    const it = find(id), d = els.get(id);
+    if (!it) return null;
+    return { x: it.x, y: it.y, w: it.w, h: it.h || (d ? d.offsetHeight : 0) || it.w * 0.75 };
+  };
+  const arrowMarker = hot => 'url(#' + mk + (hot ? '-hot' : '') + ')';
+  function renderArrows(){
+    arrowG.innerHTML = '';
+    arrows().forEach(ar => {
+      const a = boxOf(ar.from), b = boxOf(ar.to);
+      if (!a || !b) return;
+      const g = document.createElementNS(SVGNS, 'g');
+      g.setAttribute('class', 'pj-arrow' + (ar.id === selArrow ? ' sel' : ''));
+      g.dataset.arrow = ar.id;
+      const hit = document.createElementNS(SVGNS, 'path');
+      hit.setAttribute('class', 'pj-arrow-hit');
+      const line = document.createElementNS(SVGNS, 'path');
+      line.setAttribute('class', 'arrow' + (ar.id === selArrow ? ' sel' : ''));
+      line.setAttribute('marker-end', arrowMarker(ar.id === selArrow));
+      const d = arrowD(a, b);
+      hit.setAttribute('d', d); line.setAttribute('d', d);
+      g.addEventListener('mouseenter', () => line.setAttribute('marker-end', arrowMarker(true)));
+      g.addEventListener('mouseleave', () => line.setAttribute('marker-end', arrowMarker(ar.id === selArrow)));
+      g.append(hit, line);
+      arrowG.appendChild(g);
+    });
+    renderHandles();
+  }
+  /* moving / resizing: only the paths change */
+  function updateArrows(){
+    arrowG.querySelectorAll('.pj-arrow').forEach(g => {
+      const ar = arrows().find(x => x.id === g.dataset.arrow);
+      const a = ar && boxOf(ar.from), b = ar && boxOf(ar.to);
+      if (a && b){ const d = arrowD(a, b); g.querySelectorAll('path').forEach(p => p.setAttribute('d', d)); }
+    });
+    renderHandles();
+  }
+  function selectArrow(id){
+    if (id) select(null);
+    selArrow = id;
+    renderArrows();
+  }
+  function removeArrow(id){
+    board().arrows = arrows().filter(a => a.id !== id);
+    if (selArrow === id) selArrow = null;
+    save(); renderArrows();
+  }
+  function reverseArrow(id){
+    const ar = arrows().find(a => a.id === id);
+    if (!ar) return;
+    [ar.from, ar.to] = [ar.to, ar.from];
+    save(); renderArrows();
+  }
+  /* a link between two items (either way round) is made only once */
+  const linked = (x, y, except) => arrows().some(a => a.id !== except && ((a.from === x && a.to === y) || (a.from === y && a.to === x)));
+
+  /* the selected arrow's ends: drag one onto another item to re-anchor it */
+  function renderHandles(){
+    handleG.innerHTML = '';
+    const ar = selArrow && arrows().find(a => a.id === selArrow);
+    const a = ar && boxOf(ar.from), b = ar && boxOf(ar.to);
+    if (!a || !b) return;
+    const { p1, p2 } = sideAnchors(a, b);
+    [['from', p1], ['to', p2]].forEach(([end, p]) => {
+      const c = document.createElementNS(SVGNS, 'circle');
+      c.setAttribute('class', 'a-handle');
+      c.dataset.end = end;
+      c.setAttribute('cx', p.x); c.setAttribute('cy', p.y);
+      c.setAttribute('r', 7 / view.z);
+      c.setAttribute('stroke-width', 2 / view.z);
+      handleG.appendChild(c);
+    });
+  }
+  /* the topmost item under a board point */
+  function itemAt(p){
+    const its = board().items;
+    for (let i = its.length - 1; i >= 0; i--){
+      const b = boxOf(its[i].id);
+      if (b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return its[i];
+    }
+    return null;
+  }
+  function setConnect(on, from = null){
+    connect.on = on;
+    if (connect.from && els.get(connect.from)) els.get(connect.from).classList.remove('link-from');
+    connect.from = on ? from : null;
+    if (connect.from && els.get(connect.from)) els.get(connect.from).classList.add('link-from');
+    connectBtn.classList.toggle('on', on);
+    stage.classList.toggle('connecting', on);
+  }
+  function connectClick(id){
+    if (!connect.from){ setConnect(true, id); return; }
+    if (connect.from !== id){
+      if (linked(connect.from, id)) toast('Those two are already linked');
+      else { arrows().push({ id: uid(), from: connect.from, to: id }); save(); renderArrows(); }
+    }
+    setConnect(false);
+  }
+
   function select(id){
+    if (id && selArrow){ selArrow = null; renderArrows(); }
     if (selected && els.get(selected)) els.get(selected).classList.remove('selected');
     selected = id;
     if (id && els.get(id)) els.get(id).classList.add('selected');
@@ -292,8 +428,25 @@ export function mountBoard(root, projectId){
     const d = e.target.closest('.pj-item');
     if (e.target.closest('.s-del') || e.target.isContentEditable) return;
     stopEditing();
-    if (!d){
+    const handle = e.target.closest('.a-handle'), arrowEl = e.target.closest('.pj-arrow');
+    if (handle){
+      /* drag an end of the selected arrow */
+      const ar = arrows().find(a => a.id === selArrow);
+      if (!ar) return;
+      act = { mode: 'end', ar, end: handle.dataset.end, handle, hover: null };
+    } else if (arrowEl){
+      if (connect.on) setConnect(false);
+      selectArrow(arrowEl.dataset.arrow);
+      e.preventDefault();
+      return;
+    } else if (connect.on && d){
+      connectClick(d.dataset.id);
+      e.preventDefault();
+      return;
+    } else if (!d){
+      if (connect.on) setConnect(false);
       select(null);
+      if (selArrow) selectArrow(null);
       act = { mode: 'pan', sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y };
       stage.classList.add('panning');
     } else {
@@ -305,7 +458,7 @@ export function mountBoard(root, projectId){
       d.classList.add('dragging');
     }
     /* an item captures only once it really moves: captured, a double-click would land on the stage */
-    if (act.mode === 'pan') stage.setPointerCapture(e.pointerId);
+    if (act.mode === 'pan' || act.mode === 'end') stage.setPointerCapture(e.pointerId);
     act.pointerId = e.pointerId;
     e.preventDefault();
   });
@@ -314,6 +467,21 @@ export function mountBoard(root, projectId){
     if (act.mode === 'pan'){
       view.x = act.ox + e.clientX - act.sx; view.y = act.oy + e.clientY - act.sy;
       applyView();
+      return;
+    }
+    if (act.mode === 'end'){
+      const { ar, end } = act, p = toWorld(e.clientX, e.clientY);
+      act.handle.setAttribute('cx', p.x); act.handle.setAttribute('cy', p.y);
+      const a = boxOf(ar.from), b = boxOf(ar.to);
+      const path = arrowG.querySelector('[data-arrow="' + ar.id + '"]');
+      if (path && a && b){
+        const d = end === 'from' ? arrowD(pointBox(p), b) : arrowD(a, pointBox(p));
+        path.querySelectorAll('path').forEach(x => x.setAttribute('d', d));
+      }
+      const hit = itemAt(p), other = end === 'from' ? ar.to : ar.from;
+      if (act.hover) act.hover.classList.remove('link-from');
+      act.hover = hit && hit.id !== other ? els.get(hit.id) : null;
+      if (act.hover) act.hover.classList.add('link-from');
       return;
     }
     const dx = (e.clientX - act.sx) / view.z, dy = (e.clientY - act.sy) / view.z;
@@ -333,6 +501,7 @@ export function mountBoard(root, projectId){
       it.h = Math.round(clamp(act.oh + dy, CARD.minH, CARD.maxH));
     }
     place(act.d, it);
+    updateArrows();
   });
   const endAct = e => {
     if (!act) return;
@@ -341,6 +510,17 @@ export function mountBoard(root, projectId){
     stage.releasePointerCapture?.(e.pointerId);
     stage.classList.remove('panning');
     if (a.mode === 'pan'){ saveView(); return; }
+    if (a.mode === 'end'){
+      if (a.hover) a.hover.classList.remove('link-from');
+      const hit = e.type === 'pointerup' ? itemAt(toWorld(e.clientX, e.clientY)) : null;
+      const other = a.end === 'from' ? a.ar.to : a.ar.from;
+      if (hit && hit.id !== other && hit.id !== a.ar[a.end]){
+        if (linked(hit.id, other, a.ar.id)) toast('Those two are already linked');
+        else { a.ar[a.end] = hit.id; save(); }
+      }
+      renderArrows();
+      return;
+    }
     a.d.classList.remove('dragging');
     save();     // position, size or stacking order
     if (a.moved) suppressClick = true;
@@ -355,7 +535,9 @@ export function mountBoard(root, projectId){
     if (del) removeItem(del.closest('.pj-item').dataset.id);
   });
   stage.addEventListener('dblclick', e => {
-    if (e.target.closest('.s-del')) return;
+    if (e.target.closest('.s-del') || e.target.closest('.a-handle') || connect.on) return;
+    const arrowEl = e.target.closest('.pj-arrow');
+    if (arrowEl){ removeArrow(arrowEl.dataset.arrow); return; }
     const d = e.target.closest('.pj-item');
     if (!d){ addSticky(toWorld(e.clientX, e.clientY)); return; }
     const it = find(d.dataset.id);
@@ -377,6 +559,17 @@ export function mountBoard(root, projectId){
   }
   stage.addEventListener('contextmenu', e => {
     e.preventDefault();
+    if (connect.on) setConnect(false);
+    const arrowEl = e.target.closest('.pj-arrow');
+    if (arrowEl){
+      const id = arrowEl.dataset.arrow;
+      selectArrow(id);
+      showContextMenu(e.clientX, e.clientY, [
+        { label: 'Reverse direction', action: () => reverseArrow(id) },
+        { label: 'Delete arrow', danger: true, action: () => removeArrow(id) }
+      ]);
+      return;
+    }
     const d = e.target.closest('.pj-item');
     const at = toWorld(e.clientX, e.clientY);
     if (!d){
@@ -395,6 +588,7 @@ export function mountBoard(root, projectId){
         { label: 'Edit text', action: () => beginEdit(it.id) },
         { label: 'Use the current color', action: () => { it.color = activeColor; save(); render(); } },
         { label: 'Duplicate', action: () => { board().items.push({ ...it, id: uid(), x: it.x + 24, y: it.y + 24 }); save(); render(); } },
+        { label: 'Connect from here…', action: () => setConnect(true, it.id) },
         { label: 'Delete sticky', danger: true, action: () => removeItem(it.id) }
       ]);
     } else {
@@ -402,6 +596,7 @@ export function mountBoard(root, projectId){
       showContextMenu(e.clientX, e.clientY, [
         { label: 'Open', action: () => openFile(f) },
         { label: 'Download', action: () => downloadFile(f) },
+        { label: 'Connect from here…', action: () => setConnect(true, it.id) },
         { label: 'Remove from board', action: () => removeItem(it.id) },
         { label: 'Delete file', danger: true, action: () => {
           if (confirm('Delete “' + f.name + '” from the project? It disappears from the board and from Files.')){ deleteFile(projectId, f); render(); }
@@ -437,12 +632,17 @@ export function mountBoard(root, projectId){
     pendingAt = null;
   });
   placeBtn.addEventListener('click', () => { const r = placeBtn.getBoundingClientRect(); placeMenu(r.left, r.bottom + 6, center()); });
+  connectBtn.addEventListener('click', () => setConnect(!connect.on, connect.on ? null : selected));
 
-  /* ---- keys: Delete / Backspace removes the selected item, Enter edits a sticky ---- */
+  /* ---- keys: Delete / Backspace removes the selected arrow, else the selected
+     item (with its arrows); Enter edits a sticky ---- */
   const onKey = e => {
-    if (!selected || editing() || !stage.isConnected || !stage.offsetParent) return;
-    if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); removeItem(selected); }
-    else if (e.key === 'Enter' && find(selected)?.kind === 'sticky'){ e.preventDefault(); beginEdit(selected); }
+    if ((!selected && !selArrow) || editing() || !stage.isConnected || !stage.offsetParent) return;
+    if (e.key === 'Delete' || e.key === 'Backspace'){
+      e.preventDefault();
+      if (selArrow) removeArrow(selArrow); else removeItem(selected);
+    }
+    else if (e.key === 'Enter' && !selArrow && find(selected)?.kind === 'sticky'){ e.preventDefault(); beginEdit(selected); }
   };
   document.addEventListener('keydown', onKey);
 
@@ -454,6 +654,12 @@ export function mountBoard(root, projectId){
       document.removeEventListener('keydown', onKey);
       destroyWheel();
       urls.forEach(u => URL.revokeObjectURL(u)); urls.clear();
+    },
+    /* Esc on the project page: leave Connect mode / unselect the arrow first (true = handled) */
+    escape(){
+      if (connect.on){ setConnect(false); return true; }
+      if (selArrow){ selectArrow(null); return true; }
+      return false;
     },
     /* files dropped on the page: where they were dropped if that's on the board, else in the middle */
     dropFiles(list, cx, cy){

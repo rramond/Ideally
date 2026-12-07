@@ -8,6 +8,8 @@ import { openPeriodEditor } from './periodEditor.js';
 import { remindersOn, getReminder, onRemindersChange } from './reminders.js';
 import { openReminderEditor } from './reminderEditor.js';
 import { pictogramNode } from './pictograms.js';
+import { roadmapOn, openMark } from './roadmapMarkers.js';
+import { statusOf, whenLabel } from '../projects/roadmap.js';
 
 /* ============================================================
    DETAILS PANEL (3d) — double-click a date: a window in the
@@ -85,15 +87,33 @@ export function openDayDetails(dateStr){
       item.addEventListener('click', () => { const cur = getReminder(r.id); if (cur) openReminderEditor({ reminder: cur }); });
       list.appendChild(item);
     });
+    /* 2k: the projects' roadmap items on this day (click: open it in its project's Roadmap) */
+    const marks = roadmapOn(dateStr);
+    marks.forEach(m => {
+      const item = el('button', 'dd-item dd-roadmap' + (m.item.status === 'done' ? ' done' : ''));
+      item.type = 'button';
+      item.title = 'Open in ' + m.project.name + '’s roadmap';
+      item.style.setProperty('--pjc', m.project.color);
+      const top = el('div', 'dd-item-top');
+      const st = statusOf(m.item);
+      const status = el('span', 'dd-rm-status', st.label);
+      status.style.setProperty('--sc', st.color);
+      top.append(el('i', 'dd-rm-mark' + (m.start === m.end ? ' mile' : '')), el('span', 'dd-title', m.item.name), status,
+                 el('span', 'dd-type', m.project.name + ' · ' + whenLabel(m.item.when)));
+      item.appendChild(top);
+      if (m.item.desc) item.appendChild(el('p', 'dd-desc', m.item.desc));
+      item.addEventListener('click', () => openMark(m));
+      list.appendChild(item);
+    });
     const segs = segmentsOn(dateStr);
     const live = segs.filter(s => !s.cancelled && !s.outside);
     const cancelled = segs.filter(s => s.cancelled && !s.outside), outside = segs.filter(s => s.outside);
-    if (!segs.length && reminders.length) return;
+    if (!segs.length && (reminders.length || marks.length)) return;
     if (!segs.length){
       list.appendChild(el('p', 'dd-empty', 'Nothing planned for this day.'));
       return;
     }
-    if (!live.length && !reminders.length) list.appendChild(el('p', 'dd-empty dd-empty-top', 'Nothing planned for this day.'));
+    if (!live.length && !reminders.length && !marks.length) list.appendChild(el('p', 'dd-empty dd-empty-top', 'Nothing planned for this day.'));
     const ghosts = [
       ...(cancelled.length ? [{ heading: 'Cancelled' }, ...cancelled] : []),
       ...(outside.length ? [{ heading: 'Outside its period' }, ...outside] : [])

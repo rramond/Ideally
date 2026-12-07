@@ -1,5 +1,4 @@
-import { updateProject } from './projects.js';
-import { HORIZONS, goalOf, byOrder, statusChip, goalChip, dateChip, progressBar } from './roadmap.js';
+import { HORIZONS, goalOf, byOrder, statusChip, goalChip, dateChip, progressBar, projectChip } from './roadmap.js';
 
 /* ============================================================
    ROADMAP · COLUMNS (2h) — Now / Next / Later, each with its
@@ -23,13 +22,15 @@ export function mountColumns(host, ctx){
   let typingIn = null;   // the column whose quick-create field is open
 
   function card(it){
-    const p = ctx.project();
+    const p = ctx.projectOf(it) || {};
     const c = el('div', 'rm-card' + (ctx.isOpen(it.id) ? ' open' : '') + (it.status === 'done' ? ' done' : ''));
     c.dataset.id = it.id;
     c.tabIndex = 0;
+    if (ctx.combined){ c.classList.add('of-project'); c.style.setProperty('--pjc', p.color); }
     c.appendChild(el('div', 'rm-card-title', it.name));
     if (it.desc) c.appendChild(el('div', 'rm-card-desc', it.desc));
     const tags = el('div', 'rm-card-tags');
+    if (ctx.combined) tags.appendChild(projectChip(p));
     const g = goalOf(p, it);
     if (g) tags.appendChild(goalChip(g));
     tags.append(statusChip(it), dateChip(it));
@@ -129,18 +130,20 @@ export function mountColumns(host, ctx){
     const sib = dir => { let n = d.ph[dir]; while (n && !(n.matches('.rm-card') && !n.classList.contains('drag-src'))) n = n[dir]; return n; };
     const next = sib('nextElementSibling'), prev = sib('previousElementSibling');
     const h = col.dataset.h;
-    /* reorder the whole column (hidden, filtered-out items keep their places around it) */
-    updateProject(ctx.projectId, pr => {
-      const it = pr.timeline.find(x => x.id === p.id);
-      if (!it) return;
+    /* reorder the whole column of the item's project (hidden, filtered-out items keep
+       their places around it); in the combined roadmap the order is per project, so the
+       nearest neighbors from the same project decide the place */
+    ctx.update(p.id, (it, pr) => {
       const colItems = pr.timeline.filter(x => x.horizon === h && x.id !== it.id).sort(byOrder);
-      let i = next ? colItems.findIndex(x => x.id === next.dataset.id) : prev ? colItems.findIndex(x => x.id === prev.dataset.id) + 1 : colItems.length;
+      const idx = id => colItems.findIndex(x => x.id === id);
+      const sameProject = (start, dir) => { let n = start; while (n){ if (n.matches?.('.rm-card') && !n.classList.contains('drag-src') && idx(n.dataset.id) >= 0) return n; n = n[dir]; } return null; };
+      const nx = sameProject(next, 'nextElementSibling'), pv = sameProject(prev, 'previousElementSibling');
+      let i = nx ? idx(nx.dataset.id) : pv ? idx(pv.dataset.id) + 1 : colItems.length;
       if (i < 0) i = colItems.length;
       colItems.splice(i, 0, it);
       it.horizon = h;
       colItems.forEach((x, k) => { x.order = k; });
     });
-    ctx.update(p.id, () => {});      // redraw everything (progress, panel stays)
   };
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);

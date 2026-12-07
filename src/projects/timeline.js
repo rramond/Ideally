@@ -2,7 +2,6 @@ import { clamp } from '../lib/utils.js';
 import { dayNumber, isoDate } from '../lib/dates.js';
 import { showContextMenu } from '../lib/contextMenu.js';
 import { toast } from '../lib/toast.js';
-import { updateProject } from './projects.js';
 import { itemRange, shiftWhen, whenLabel, shortWhen, isoOf, statusOf, goalOf, progressOf, byWhen, today as todayNum } from './roadmap.js';
 
 /* ============================================================
@@ -33,6 +32,11 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const measureCtx = document.createElement('canvas').getContext('2d');
 const textW = (s, font) => { measureCtx.font = font; return measureCtx.measureText(s).width; };
 const CHIP_FONT = '600 12.5px Inter, system-ui, sans-serif';
+/* box sizes: a span's box is as wide as its days (at least SPAN_MIN); a milestone's
+   fits its label, up to a width that grows with the zoom. A title that doesn't fit
+   is cut off with "…" inside its box (the date gives way first) */
+const SPAN_MIN = 22;
+const mileMax = w => Math.max(80, Math.min(240, 6 * w + 60));
 
 let zoomIndex = 5;   // shared by every project while the app is open
 
@@ -58,11 +62,10 @@ export function mountTimeline(host, ctx){
 
   /* ---- layout + drawing ---- */
   function render(){
-    const p = ctx.project();
-    if (!p) return;
+    if (!ctx.projects().length) return;
     const its = ctx.items();
     const today = todayNum();
-    const created = dayNumber(isoDate(new Date(p.created || Date.now())));
+    const created = dayNumber(isoDate(new Date(ctx.created())));
     const days = its.flatMap(it => itemRange(it.when));
     startDay = Math.min(today, created, ...days) - 14;
     let endDay = Math.max(today, ...days) + 45;
@@ -75,12 +78,11 @@ export function mountTimeline(host, ctx){
       const [a, b] = itemRange(it.when);
       const x0 = xOfDay(a);
       const mile = it.when.kind === 'day' && !it.when.end;
-      const labelW = textW(it.name, CHIP_FONT) + 70;      // name + date + goal dot + padding
+      const labelW = textW(it.name, CHIP_FONT) + (ctx.combined ? 84 : 70);      // name + date + goal dot + padding
       const barW = (b - a + 1) * w;
-      const inside = !mile && labelW <= barW;
+      const chipW = mile ? Math.min(Math.ceil(labelW), mileMax(w)) : Math.max(barW, SPAN_MIN);
       const left = mile ? x0 + w / 2 - 10 : x0;
-      const right = mile ? left + labelW : x0 + barW + (inside ? 0 : labelW + 6);
-      return { it, x0, barW, mile, inside, left, right, lane: 0 };
+      return { it, x0, barW, chipW, mile, left, right: left + chipW, lane: 0 };
     });
     const laneEnds = [];
     placed.forEach(pl => {
@@ -129,7 +131,7 @@ export function mountTimeline(host, ctx){
     now.appendChild(el('span', null, 'TODAY'));
     world.appendChild(now);
 
-    placed.forEach(pl => world.appendChild(drawItem(pl, p, w)));
+    placed.forEach(pl => world.appendChild(drawItem(pl, ctx.projectOf(pl.it) || {}, w)));
     if (!its.length){
       const hint = el('div', 'tl-hint', ctx.filtering() ? 'No items match the search / filter' : 'Double-click the timeline (or use + Item) to mark the first step');
       hint.style.left = ((today - startDay) * w + w / 2) + 'px';
@@ -140,7 +142,7 @@ export function mountTimeline(host, ctx){
   }
 
   function drawItem(pl, p, w){
-    const { it, x0, barW, mile, inside, lane } = pl;
+    const { it, x0, barW, chipW, mile, lane } = pl;
     const above = lane % 2 === 0, level = Math.floor(lane / 2);
     const chipTop = above ? axisY - STEM - CHIP_H - level * LANE_H : axisY + STEM + 6 + level * LANE_H;
     const st = statusOf(it), g = goalOf(p, it), pr = progressOf(it);
@@ -170,9 +172,12 @@ export function mountTimeline(host, ctx){
     chip.tabIndex = 0;
     chip.style.top = chipTop + 'px';
     chip.style.left = (mile ? cx - 10 : x0) + 'px';
-    if (!mile){ chip.style.width = barW + 'px'; if (!inside) chip.classList.add('outside'); }
+    chip.style.width = chipW + 'px';
     const label = el('span', 'tl-chip-label');
-    if (g){ const gd = el('i', 'tl-goal-dot'); gd.style.background = g.color; gd.title = g.name; label.appendChild(gd); }
+    const roomy = chipW >= 60;      // a narrow box keeps its few pixels for the title
+    if (g && roomy){ const gd = el('i', 'tl-goal-dot'); gd.style.background = g.color; gd.title = g.name; label.appendChild(gd); }
+    /* the combined roadmap (2j): a square in the project's color before the name */
+    if (ctx.combined && p.color && roomy){ const pd = el('i', 'tl-project-dot'); pd.style.background = p.color; pd.title = p.name; label.appendChild(pd); }
     label.append(el('b', null, (it.status === 'done' ? '✓ ' : '') + it.name), el('small', null, shortWhen(it.when)));
     chip.appendChild(label);
     if (pr){
@@ -180,7 +185,7 @@ export function mountTimeline(host, ctx){
       bar.style.width = (pr.done / pr.total * 100) + '%';
       chip.appendChild(bar);
     }
-    chip.title = it.name + ' · ' + whenLabel(it.when) + ' · ' + st.label + (g ? ' · ' + g.name : '') + (pr ? ' · ' + pr.done + '/' + pr.total + ' steps' : '') +
+    chip.title = (ctx.combined && p.name ? p.name + ' › ' : '') + it.name + ' · ' + whenLabel(it.when) + ' · ' + st.label + (g ? ' · ' + g.name : '') + (pr ? ' · ' + pr.done + '/' + pr.total + ' steps' : '') +
                  (it.desc ? '\n' + it.desc : '') + '\nDrag to move · click to open';
     if (!mile && !rough){
       const grip = el('span', 'tl-grip');
@@ -201,8 +206,7 @@ export function mountTimeline(host, ctx){
       { label: 'Open', action: () => ctx.open(id) },
       { label: it.status === 'done' ? 'Mark as pending' : 'Mark as done', action: () => ctx.update(id, i => { i.status = i.status === 'done' ? 'pending' : 'done'; }) },
       { label: 'Delete', danger: true, action: () => {
-        updateProject(ctx.projectId, p => { p.timeline = p.timeline.filter(i => i.id !== id); });
-        ctx.update(id, () => {});
+        ctx.remove(id);
         toast('Deleted “' + it.name + '”');
       } }
     ]);
@@ -272,7 +276,7 @@ export function mountTimeline(host, ctx){
     if (drag.mode === 'move') drag.g.style.transform = 'translateX(' + (a - a0) * w + 'px)';
     else {
       const barW = (b - a + 1) * w;
-      drag.g.querySelector('.tl-chip').style.width = barW + 'px';
+      drag.g.querySelector('.tl-chip').style.width = Math.max(barW, SPAN_MIN) + 'px';
       drag.g.querySelector('.tl-band').style.width = barW + 'px';
     }
     drag.tag.textContent = whenLabel(next);
@@ -310,13 +314,23 @@ export function mountTimeline(host, ctx){
   });
 
   /* first paint once the view has its size; later size changes (the side panel) keep the date in view */
-  let first = true;
+  /* redraws only for a real change of size, once per frame: drawing can add or remove a
+     scroll bar, which resizes the view, which used to redraw again — a jitter loop */
+  let first = true, seen = { w: 0, h: 0 }, queued = false;
   const ro = new ResizeObserver(() => {
-    if (!scroll.clientWidth) return;
-    const keepDay = scroll.scrollLeft / dayW() + startDay;
-    render();
-    if (first){ first = false; scrollToDay(todayNum(), false); }
-    else scroll.scrollLeft = (keepDay - startDay) * dayW();
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      const cw = scroll.clientWidth, ch = scroll.clientHeight;
+      if (!cw) return;
+      if (!first && Math.abs(cw - seen.w) < 2 && Math.abs(ch - seen.h) < 2) return;
+      seen = { w: cw, h: ch };
+      const keepDay = scroll.scrollLeft / dayW() + startDay;
+      render();
+      if (first){ first = false; scrollToDay(todayNum(), false); }
+      else scroll.scrollLeft = (keepDay - startDay) * dayW();
+    });
   });
   ro.observe(scroll);
 

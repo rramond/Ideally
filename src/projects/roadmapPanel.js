@@ -34,7 +34,7 @@ export const openItemId = () => (cur ? cur.itemId : null);
 export function closeItemPanel(){ if (cur) closePopup(PANEL); }
 
 /* host: the element the panel docks into; onChange(): redraw the views */
-export function openItemPanel(host, projectId, itemId, { onChange = () => {}, rename = false } = {}){
+export function openItemPanel(host, projectId, itemId, { onChange = () => {}, rename = false, showProject = false } = {}){
   if (cur && cur.itemId === itemId && cur.panel.isConnected){ if (rename) cur.rename(); return; }
   closeItemPanel();
   const item = () => ((getProject(projectId) || {}).timeline || []).find(x => x.id === itemId);
@@ -46,6 +46,9 @@ export function openItemPanel(host, projectId, itemId, { onChange = () => {}, re
   panel.setAttribute('aria-label', 'Roadmap item');
   const head = el('div', 'rm-p-head');
   const kicker = el('span', 'nav-label', 'Roadmap item');
+  /* in the combined roadmap (2j): which project it belongs to, in that project's color */
+  panel.style.setProperty('--pc', project().color);
+  if (showProject){ const pn = el('span', 'rm-p-project'); pn.append(el('i'), project().name); kicker.append(' · ', pn); }
   const name = el('h2', 'ee-name rm-p-name');
   name.title = 'Click to rename';
   head.append(kicker, name);
