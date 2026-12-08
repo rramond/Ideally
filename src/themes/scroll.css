@@ -1,0 +1,149 @@
+/* ============================================================
+   CHINESE SCROLL EFFECT — only while the Chinese Scroll theme is on
+   (theme.js sets html[data-fx="scroll"]). All drawn in CSS / inline
+   SVG, no image files:
+   1. papyrus paper: a fibrous grain over the whole app, and a faint
+      ink-wash landscape (mountains, mist, a pale red sun) behind the
+      main area, seen through its lightly translucent surfaces;
+   2. calligraphy ink borders on the main frames: the side panel's
+      edge, the top bars, the item side panel and every pop-up
+      window (small things keep thin lines, so the app stays readable);
+   3. the side panel as a hanging scroll: wooden rollers at its top
+      and bottom;
+   4. the logo as a red seal stamp (理想, "ideal");
+   5. headings in a brush calligraphy font (Ma Shan Zheng);
+   6. the ink stroke on a tab change and the sage dragon (scroll.js).
+============================================================ */
+html[data-fx="scroll"]{
+  --font-brush:'Ma Shan Zheng','KaiTi','STKaiti',serif;
+  /* the paper's grain: fine noise plus long horizontal fibres */
+  --paper:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .08 0 0 0 .10 0'/%3E%3C/filter%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .35' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .40 0 0 0 0 .28 0 0 0 0 .10 0 0 0 .14 -.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  /* ink wash: two mountain ridges fading into mist, a pale red sun */
+  --inkwash:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 320'%3E%3Cdefs%3E%3ClinearGradient id='m' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231A1511' stop-opacity='.10'/%3E%3Cstop offset='1' stop-color='%231A1511' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='k' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231A1511' stop-opacity='.16'/%3E%3Cstop offset='1' stop-color='%231A1511' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='610' cy='86' r='34' fill='%23B3261E' opacity='.10'/%3E%3Cpath d='M0 320 C70 304 120 252 172 222 C222 194 252 118 312 96 C362 80 402 140 452 152 C522 168 562 100 622 120 C682 140 722 188 800 196 L800 320Z' fill='url(%23m)'/%3E%3Cpath d='M0 320 C90 306 150 240 212 238 C282 236 332 196 402 206 C472 216 522 262 602 246 C682 230 742 238 800 256 L800 320Z' fill='url(%23k)'/%3E%3Cpath d='M300 96 C320 120 318 150 340 176 M590 128 C600 150 596 170 612 196' stroke='%231A1511' stroke-opacity='.07' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  /* brush frames: a rough ink rectangle, for border-image (slice 14) */
+  --brush-frame:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cg fill='%231A1511'%3E%3Cpath d='M2 8 C20 4 50 7 80 5 S110 6 118 4 L117 9 C95 11 60 9 35 11 S10 10 3 12Z'/%3E%3Cpath d='M3 113 C30 110 60 113 90 111 S112 112 118 110 L117 115 C90 117 55 115 25 117 S8 116 2 116Z'/%3E%3Cpath d='M5 3 C3 30 7 60 4 90 S5 112 3 118 L8 117 C9 95 7 65 10 35 S9 10 10 4Z'/%3E%3Cpath d='M111 2 C113 25 110 55 113 85 S112 110 114 117 L118 116 C117 92 119 60 116 30 S117 8 116 3Z'/%3E%3C/g%3E%3C/svg%3E");
+  /* one brush stroke, horizontal and vertical: thin at the ends, heavier in the
+     middle, with a couple of dry-brush hairs beside it */
+  --brush-h:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 14' preserveAspectRatio='none'%3E%3Cpath d='M0 9 C40 6 90 5 150 6 C260 8 380 4 470 6 C530 7 575 8 600 10 L600 11 C560 12 500 10 430 11 C330 12 220 10 120 11 C70 12 30 12 0 11Z' fill='%231A1511'/%3E%3Cpath d='M60 3.5 C200 2.5 330 3 480 3.5' stroke='%231A1511' stroke-width='.8' stroke-opacity='.35' fill='none'/%3E%3Cpath d='M100 13 C250 12.6 390 13 560 12.6' stroke='%231A1511' stroke-width='.7' stroke-opacity='.3' fill='none'/%3E%3C/svg%3E");
+  --brush-v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 600' preserveAspectRatio='none'%3E%3Cpath d='M9 0 C6 40 5 90 6 150 C8 260 4 380 6 470 C7 530 8 575 10 600 L11 600 C12 560 10 500 11 430 C12 330 10 220 11 120 C12 70 12 30 11 0Z' fill='%231A1511'/%3E%3Cpath d='M3.5 60 C2.5 200 3 330 3.5 480' stroke='%231A1511' stroke-width='.8' stroke-opacity='.35' fill='none'/%3E%3C/svg%3E");
+}
+
+/* ---- 1. the paper and the ink-wash landscape ---- */
+html[data-fx="scroll"] body{
+  background:var(--paper), var(--inkwash) right 0 bottom 0 / min(920px, 72vw) auto no-repeat, var(--bg);
+}
+/* the main area lets the paper show through (its surfaces are lightly see-through) */
+html[data-fx="scroll"] main,
+html[data-fx="scroll"] .cal-bar,
+html[data-fx="scroll"] .board-bar,
+html[data-fx="scroll"] .notes-list,
+html[data-fx="scroll"] #view-projects{background:transparent}
+html[data-fx="scroll"] .editor{background:color-mix(in srgb, var(--surface) 62%, transparent)}
+html[data-fx="scroll"] .day-col{background:color-mix(in srgb, var(--surface) 52%, transparent)}
+html[data-fx="scroll"] .day-col.weekend{background:color-mix(in srgb, var(--surface-weekend) 66%, transparent)}
+html[data-fx="scroll"] .mo-cell{background:color-mix(in srgb, var(--surface) 52%, transparent)}
+html[data-fx="scroll"] .mo-cell.weekend{background:color-mix(in srgb, var(--surface-weekend) 66%, transparent)}
+html[data-fx="scroll"] .board-stage{background-color:color-mix(in srgb, var(--bg-deep) 45%, transparent)}
+html[data-fx="scroll"] .board-stage::after{background:radial-gradient(ellipse at 50% 45%, transparent 60%, color-mix(in srgb, var(--wood) 12%, transparent))}
+/* full-screen pages over the droplets stay opaque, on the same paper */
+html[data-fx="scroll"] .pj-page{background:var(--paper), var(--bg)}
+html[data-fx="scroll"] .sidebar{background:var(--paper), linear-gradient(180deg, var(--bg-side), var(--bg-deep))}
+
+/* ---- 2. calligraphy ink borders on the main frames ---- */
+/* pop-up windows: a rough brushed rectangle */
+html[data-fx="scroll"] :is(.ev-card, .dd-card, .tpk-panel, .ctx-menu, .cw-pop, .rm-filter-pop, .bk-card, .fl-preview-card){
+  border:7px solid transparent;
+  border-image:var(--brush-frame) 14 / 7px stretch;
+  border-radius:4px;
+  background-clip:padding-box;
+}
+html[data-fx="scroll"] .ctx-menu,
+html[data-fx="scroll"] .cw-pop{border-width:5px;border-image-width:5px}
+/* the top bars: one brush stroke underneath */
+html[data-fx="scroll"] :is(.cal-bar, .board-bar, .pj-head, .panel-head){
+  border-bottom:6px solid transparent;
+  border-image:var(--brush-h) 0 0 100% 0 / 0 0 6px 0 stretch;
+}
+/* the side panel's edge, and the roadmap item panel's */
+html[data-fx="scroll"] .sidebar{
+  border-right:7px solid transparent;
+  border-image:var(--brush-v) 0 100% 0 0 / 0 7px 0 0 stretch;
+}
+html[data-fx="scroll"] .rm-panel{
+  border-left:6px solid transparent;
+  border-image:var(--brush-v) 0 0 0 100% / 0 0 0 6px stretch;
+  box-shadow:none;
+}
+/* the dim behind pop-ups: a pale paper veil */
+html[data-fx="scroll"] .tpk-overlay,
+html[data-fx="scroll"] .dd-overlay,
+html[data-fx="scroll"] .ev-overlay{background:color-mix(in srgb, var(--overlay) 60%, transparent)}
+
+/* ---- 3. the side panel as a hanging scroll: wooden rollers top and bottom ---- */
+html[data-fx="scroll"] .sidebar{position:relative;padding-top:34px;padding-bottom:30px}
+html[data-fx="scroll"] .sidebar::before,
+html[data-fx="scroll"] .sidebar::after{
+  content:"";position:absolute;left:-2px;right:-12px;height:13px;z-index:4;pointer-events:none;
+  border-radius:3px;
+  /* the rod, lit from above, with a knob at each end */
+  background:
+    radial-gradient(circle at 50% 38%, #8A6040 0 3px, var(--wood-dark) 6.5px, transparent 7px) left -1px center / 14px 14px no-repeat,
+    radial-gradient(circle at 50% 38%, #8A6040 0 3px, var(--wood-dark) 6.5px, transparent 7px) right -1px center / 14px 14px no-repeat,
+    linear-gradient(180deg, #8A6040 0%, var(--wood) 38%, var(--wood-dark) 100%) center / calc(100% - 18px) 9px no-repeat;
+  filter:drop-shadow(0 2px 2px rgba(46,27,14,.35));
+}
+html[data-fx="scroll"] .sidebar::before{top:8px}
+html[data-fx="scroll"] .sidebar::after{bottom:6px}
+
+/* ---- 4. the logo: a red seal stamp ---- */
+.brand-seal{display:none}
+html[data-fx="scroll"] .brand svg{display:none}
+html[data-fx="scroll"] .brand-seal{
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  width:30px;height:34px;margin:-6px 0;
+  writing-mode:vertical-rl;
+  font-family:var(--font-brush);font-size:13.5px;line-height:1;letter-spacing:0;font-weight:400;
+  color:#F8EEDB;text-shadow:none;
+  background:
+    radial-gradient(circle at 22% 78%, color-mix(in srgb, #F8EEDB 35%, transparent) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 74% 18%, color-mix(in srgb, #F8EEDB 30%, transparent) 0 .8px, transparent 1.4px),
+    var(--seal);
+  border-radius:3px 5px 4px 2px;
+  box-shadow:inset 0 0 0 2px var(--seal), inset 0 0 0 3.2px #F1E2C6;
+  transform:rotate(-4deg);
+}
+html[data-fx="scroll"] .brand{text-shadow:none}
+
+/* ---- 5. headings in brush calligraphy ---- */
+html[data-fx="scroll"] :is(.brand, h1, h2, .tpk-name, .pj-page-name, .ee-name, .rm-col-head .rm-horizon){
+  font-family:var(--font-brush);font-weight:400;letter-spacing:.01em;
+}
+html[data-fx="scroll"] .brand{font-size:23px}
+html[data-fx="scroll"] :is(#cal-title, .board-bar h2, .panel-head h2){font-size:1.32em}
+html[data-fx="scroll"] .tpk-name{letter-spacing:.06em;text-shadow:none}
+
+/* ---- light, flat, ink-and-seal details the tokens can't reach ---- */
+html[data-fx="scroll"] .primary-btn{color:#F8EEDB;border-radius:4px;box-shadow:none}
+html[data-fx="scroll"] .primary-btn:hover{filter:brightness(1.08)}
+html[data-fx="scroll"] .tool-btn.on{color:#F8EEDB;box-shadow:none}
+html[data-fx="scroll"] .ev-block:hover{filter:none;box-shadow:0 0 0 1.5px color-mix(in srgb, var(--tc) 75%, transparent)}
+html[data-fx="scroll"] :is(.ty-row:hover, .ty-row:focus-visible){filter:none;background:color-mix(in srgb, var(--tc) 16%, var(--surface))}
+html[data-fx="scroll"] .sticky .s-text{color:var(--ink-bright)}
+html[data-fx="scroll"] .board-empty .be-big{color:color-mix(in srgb, var(--ink) 45%, transparent);text-shadow:none;font-family:var(--font-brush)}
+html[data-fx="scroll"] ::selection{background:color-mix(in srgb, var(--seal) 25%, transparent)}
+
+/* ---- 6. the tab-change ink stroke (scroll.js lays it out) ---- */
+/* the whole screen: each brush path is drawn by its dash (pathLength 1), its round end
+   is the moving tip; once the screen is covered, the ink soaks away into the paper */
+.ink-stroke{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden;animation:ink-soak var(--soak) ease-in var(--soak-delay) both}
+.ink-stroke svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ink-stroke .is-draw{stroke-dasharray:1 2;stroke-dashoffset:1;animation:ink-draw var(--dur) cubic-bezier(.5,0,.3,1) var(--delay) forwards}
+@keyframes ink-draw{to{stroke-dashoffset:0}}
+@keyframes ink-soak{0%{opacity:1;filter:blur(0)}100%{opacity:0;filter:blur(6px)}}
+
+/* the sage dragon over the Projects tab is a canvas (scroll.js) */
+.scroll-dragon{position:absolute;inset:0;z-index:20;pointer-events:none}
+
+@media (prefers-reduced-motion: reduce){
+  .ink-stroke{display:none}
+}

@@ -32,7 +32,7 @@ function apply(animate){
   root.dataset.glow = current.glow;
   if (current.fx) root.dataset.fx = current.fx; else delete root.dataset.fx;
   root.style.colorScheme = current.light ? 'light' : 'dark';
-  setFavicon(current.tokens);
+  setFavicon(current.tokens, current.favicon);
   listeners.forEach(fn => fn(current));
 }
 
@@ -46,10 +46,17 @@ export function setTheme(id){
 }
 
 /* the tab icon is the logo, in the theme's colors (a data URI can't read CSS) */
-function setFavicon(t){
+function setFavicon(t, kind){
   const link = document.querySelector('link[rel="icon"]');
   if (!link) return;
-  const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+  /* a red seal stamp with 理想 ("ideal"), white characters cut into the red */
+  const svg = kind === 'seal'
+    ? "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+      "<path d='M5 7 Q4 4 8 4 L57 5 Q60 5 60 9 L59 57 Q59 60 55 60 L9 59 Q5 59 5 55Z' fill='" + t['--seal'] + "'/>" +
+      "<rect x='11' y='10' width='42' height='44' fill='none' stroke='#F8EEDB' stroke-width='2.5'/>" +
+      "<text x='32' y='31' text-anchor='middle' font-size='19' font-family='KaiTi,STKaiti,serif' fill='#F8EEDB'>理</text>" +
+      "<text x='32' y='50' text-anchor='middle' font-size='19' font-family='KaiTi,STKaiti,serif' fill='#F8EEDB'>想</text></svg>"
+    : "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
     "<path d='M4 32 Q32 8 60 32 Q32 56 4 32Z' fill='" + t['--brand-eye'] + "' stroke='" + t['--accent-bright'] + "' stroke-width='3'/>" +
     "<circle cx='32' cy='32' r='12' fill='" + t['--accent-iris'] + "'/>" +
     "<circle cx='32' cy='32' r='5' fill='" + t['--brand-pupil'] + "'/>" +

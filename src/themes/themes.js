@@ -8,6 +8,9 @@
    date (it can't rely on a glow in a flat theme).
    fx: 'sakura' grows roots around the side panel and sends a gust
    of petals across the screen whenever the tab changes (sakura.css).
+   fx: 'scroll' dresses the app as a hanging scroll and paints an ink
+   stroke on a tab change; Projects opens behind a sage dragon
+   (scroll.css, scroll.js). favicon: 'seal' — a red seal stamp.
    Placeholders ({ placeholder: true }) are "???" cards: they can
    be centered in the carousel, but leave the theme as it is.
 ============================================================ */
@@ -68,12 +71,29 @@ const SAKURA = {
   '--shadow-md': '0 8px 24px rgba(150,80,105,.14)', '--shadow-lg': '0 22px 50px rgba(150,80,105,.20)'
 };
 
+/* a Chinese hanging scroll: papyrus paper, black calligraphy ink, cinnabar-red seal;
+   flat — marks are painted and stamped, nothing glows (scroll.css adds the paper,
+   brush frames, rollers and seal; scroll.js the ink stroke and the sage dragon) */
+const CHINESE_SCROLL = {
+  '--accent': '#B3261E', '--accent-dim': '#8E1B15', '--accent-bright': '#C2352B',
+  '--accent-pale': '#8E1B15', '--accent-tint': '#F0CDBE', '--accent-iris': '#B3261E',
+  '--ink': '#231E18', '--ink-bright': '#120F0B', '--ink-soft': '#463C30', '--muted': '#7C6C57',
+  '--dim': '#A7957A', '--dim-2': '#BCAA8D', '--dim-3': '#CDBD9F',
+  '--bg-deep': '#E4D3AE', '--bg': '#EDDFC0', '--bg-side': '#F1E5CA', '--surface-weekend': '#EADAB8',
+  '--surface': '#F4EAD2', '--surface2': '#F8F0DD', '--hover': '#E9D9B6', '--hover2': '#E0CCA3',
+  '--line': '#CDB78E', '--scrollbar': '#BFA67A', '--overlay': '#D9C69E',
+  '--danger': '#9C1C1C', '--brand-eye': '#F4EAD2', '--brand-pupil': '#120F0B',
+  '--glow': 'transparent', '--glow-bright': 'transparent', '--today-ink': '#B3261E',
+  '--seal': '#B3261E', '--sage': '#8FA382', '--sage-dark': '#4F6146', '--wood': '#5A3920', '--wood-dark': '#2E1B0E',
+  '--shadow-md': '0 6px 18px rgba(70,45,15,.16)', '--shadow-lg': '0 18px 42px rgba(70,45,15,.24)'
+};
+
 export const THEMES = [
   { id: 'ideally', name: 'Ideally', glow: 'neon', tokens: IDEALLY },
   { id: 'ethereal-white', name: 'Ethereal White', glow: 'soft', light: true, tokens: ETHEREAL_WHITE },
   { id: 'polarized-dark', name: 'Polarized Dark', glow: 'flat', tokens: POLARIZED_DARK },
   { id: 'sakura', name: 'Sakura', glow: 'soft', light: true, fx: 'sakura', tokens: SAKURA },
-  { id: 'placeholder-1', name: '???', placeholder: true },
+  { id: 'chinese-scroll', name: 'Chinese Scroll', glow: 'flat', light: true, fx: 'scroll', favicon: 'seal', tokens: CHINESE_SCROLL },
   { id: 'placeholder-2', name: '???', placeholder: true }
 ];
 export const DEFAULT_THEME = 'ideally';

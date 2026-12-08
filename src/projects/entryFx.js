@@ -1,4 +1,5 @@
-import { themeColor } from '../themes/theme.js';
+import { themeColor, themeFx } from '../themes/theme.js';
+import { playDragon } from '../themes/scroll.js';
 
 /* ============================================================
    PROJECTS ENTRY (2a) — a "cyberpunk corruption" sweep: rows of
@@ -12,6 +13,7 @@ const SHADES = ['--accent', '--accent-bright', '--accent-dim', '--accent-pale', 
 
 export function playEntry(viewEl){
   viewEl.querySelector('.pj-fx')?.remove();
+  if (themeFx() === 'scroll'){ playDragon(viewEl); return; }   // Chinese Scroll: the sage dragon instead
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const W = viewEl.clientWidth, H = viewEl.clientHeight;
   if (!W || !H) return;
