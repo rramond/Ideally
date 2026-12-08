@@ -1,0 +1,141 @@
+/* ============================================================
+   CYBERPUNK EFFECT — only while the Cyberpunk theme is on
+   (theme.js sets html[data-fx="cyber"]). All CSS / inline SVG:
+   1. a perspective neon grid under the main area, seen through
+      its lightly translucent surfaces;
+   2. cut (beveled) corners on the main frames and buttons, with
+      HUD corner brackets on the pop-up windows;
+   3. strong neon glows;
+   4. a faint CRT scanline over the whole app;
+   5. headings in a sharp, angular display font (Orbitron), acid
+      yellow, with a glitch flicker on hover (nav buttons too);
+   6. the "sandevistan" tab switch (cyber.js lays it out).
+============================================================ */
+html[data-fx="cyber"]{
+  --font-cyber:'Orbitron','Rajdhani','Segoe UI',sans-serif;
+  --cy-yellow:#FCE205; --cy-cyan:#00F0FF; --cy-magenta:#FF2A6D;
+  /* strong neon: wider, brighter halos than the default theme */
+  --neon:0 0 8px color-mix(in srgb, var(--glow) 60%, transparent),0 0 22px color-mix(in srgb, var(--glow) 28%, transparent);
+  --neon-strong:0 0 5px color-mix(in srgb, var(--glow) 95%, transparent),0 0 16px color-mix(in srgb, var(--glow) 65%, transparent),0 0 38px color-mix(in srgb, var(--glow) 35%, transparent);
+  /* a floor grid running to a horizon, cyan lines, a yellow horizon line */
+  --cy-grid:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 300' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='1'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Crect width='1000' height='300' fill='url(%23f)'/%3E%3C/mask%3E%3C/defs%3E%3Cg mask='url(%23m)' stroke='%2300F0FF' stroke-opacity='.22' stroke-width='1.2' fill='none'%3E%3Cpath d='M500 0L-700 300M500 0L-400 300M500 0L-150 300M500 0L60 300M500 0L250 300M500 0L420 300M500 0L580 300M500 0L750 300M500 0L940 300M500 0L1150 300M500 0L1400 300M500 0L1700 300'/%3E%3Cpath d='M0 8H1000M0 20H1000M0 38H1000M0 62H1000M0 94H1000M0 136H1000M0 190H1000M0 258H1000'/%3E%3C/g%3E%3Cpath d='M0 1H1000' stroke='%23FCE205' stroke-opacity='.2' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+
+/* ---- 1. the grid and a city-glow haze behind the main area ---- */
+html[data-fx="cyber"] body{
+  background:
+    var(--cy-grid) left 0 bottom 0 / 100% 38vh no-repeat,
+    radial-gradient(ellipse 70% 40% at 60% 62%, color-mix(in srgb, var(--cy-magenta) 9%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 35% at 85% 0%, color-mix(in srgb, var(--cy-cyan) 8%, transparent), transparent 70%),
+    var(--bg);
+}
+html[data-fx="cyber"] main,
+html[data-fx="cyber"] .cal-bar,
+html[data-fx="cyber"] .board-bar,
+html[data-fx="cyber"] .notes-list,
+html[data-fx="cyber"] #view-projects{background:transparent}
+html[data-fx="cyber"] :is(.editor, .empty-state){background:color-mix(in srgb, var(--surface) 35%, transparent)}
+html[data-fx="cyber"] .day-col{background:color-mix(in srgb, var(--surface) 62%, transparent)}
+html[data-fx="cyber"] .day-col.weekend{background:color-mix(in srgb, var(--surface-weekend) 74%, transparent)}
+html[data-fx="cyber"] .mo-cell{background:color-mix(in srgb, var(--surface) 62%, transparent)}
+html[data-fx="cyber"] .mo-cell.weekend{background:color-mix(in srgb, var(--surface-weekend) 74%, transparent)}
+html[data-fx="cyber"] .board-stage{background-color:color-mix(in srgb, var(--bg-deep) 55%, transparent)}
+html[data-fx="cyber"] .pj-page{background:var(--bg)}
+/* the side panel: a dark glass slab with a neon edge */
+html[data-fx="cyber"] .sidebar{
+  background:linear-gradient(180deg, var(--bg-side), var(--bg-deep));
+  border-right:1px solid color-mix(in srgb, var(--cy-cyan) 45%, transparent);
+  box-shadow:1px 0 14px color-mix(in srgb, var(--cy-cyan) 18%, transparent);
+}
+/* the top bars: a thin cyan line with a yellow segment at the start */
+html[data-fx="cyber"] :is(.cal-bar, .board-bar, .pj-head, .panel-head){
+  border-bottom:1px solid color-mix(in srgb, var(--cy-cyan) 35%, transparent);
+  box-shadow:0 1px 0 color-mix(in srgb, var(--cy-cyan) 10%, transparent);
+  background-image:linear-gradient(var(--cy-yellow), var(--cy-yellow));
+  background-size:64px 2px;background-position:left bottom;background-repeat:no-repeat;
+}
+
+/* ---- 2. cut corners and HUD brackets ---- */
+/* pop-up windows: two corners cut, the other two marked by brackets */
+html[data-fx="cyber"] :is(.ev-card, .dd-card, .tpk-panel, .cw-pop, .rm-filter-pop, .bk-card, .fl-preview-card, .ctx-menu){
+  border:1px solid color-mix(in srgb, var(--cy-cyan) 55%, transparent);
+  border-radius:16px 0 16px 0;corner-shape:bevel;
+  box-shadow:0 0 0 1px color-mix(in srgb, var(--cy-cyan) 8%, transparent), 0 0 24px color-mix(in srgb, var(--cy-cyan) 16%, transparent), var(--shadow-lg);
+  background-image:
+    linear-gradient(var(--cy-yellow), var(--cy-yellow)), linear-gradient(var(--cy-yellow), var(--cy-yellow)),
+    linear-gradient(var(--cy-yellow), var(--cy-yellow)), linear-gradient(var(--cy-yellow), var(--cy-yellow));
+  background-position:right 5px top 5px, right 5px top 5px, left 5px bottom 5px, left 5px bottom 5px;
+  background-size:16px 2px, 2px 16px, 16px 2px, 2px 16px;
+  background-repeat:no-repeat;
+}
+html[data-fx="cyber"] :is(.ctx-menu, .cw-pop){border-radius:10px 0 10px 0;background-size:10px 2px, 2px 10px, 10px 2px, 2px 10px}
+html[data-fx="cyber"] .rm-panel{border-left:1px solid color-mix(in srgb, var(--cy-cyan) 45%, transparent);box-shadow:-6px 0 26px color-mix(in srgb, var(--cy-cyan) 12%, transparent)}
+/* buttons: one corner cut */
+html[data-fx="cyber"] :is(.primary-btn, .ghost-btn, .tool-btn, .nav-btn){border-radius:0 0 9px 0;corner-shape:bevel}
+html[data-fx="cyber"] .primary-btn{background:var(--cy-yellow);color:#05070A;font-weight:700;letter-spacing:.03em}
+html[data-fx="cyber"] .primary-btn:hover{background:#FFF35C}
+html[data-fx="cyber"] .tool-btn.on{background:var(--cy-yellow);color:#05070A;border-color:var(--cy-yellow)}
+html[data-fx="cyber"] .nav-btn.active{
+  color:var(--cy-yellow);
+  background:linear-gradient(90deg, color-mix(in srgb, var(--cy-yellow) 16%, transparent), transparent 85%);
+  border-color:transparent;border-left:2px solid var(--cy-yellow);
+}
+/* the dim behind pop-ups: dark, faintly cyan */
+html[data-fx="cyber"] :is(.tpk-overlay, .dd-overlay, .ev-overlay){background:color-mix(in srgb, #00141A 72%, transparent)}
+
+/* ---- 4. CRT scanlines over everything (never in the way of the mouse) ---- */
+html[data-fx="cyber"] body::after{
+  content:"";position:fixed;inset:0;z-index:9000;pointer-events:none;
+  background:repeating-linear-gradient(180deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px);
+}
+
+/* ---- 5. sharp display headings, acid yellow, glitching on hover ---- */
+html[data-fx="cyber"] :is(.brand, h1, h2, .tpk-name, .pj-page-name, .ee-name, .rm-col-head .rm-horizon){
+  font-family:var(--font-cyber);font-weight:800;font-style:italic;letter-spacing:.04em;
+  color:var(--cy-yellow);
+  text-shadow:0 0 6px color-mix(in srgb, var(--cy-yellow) 55%, transparent), 0 0 18px color-mix(in srgb, var(--cy-yellow) 22%, transparent);
+}
+html[data-fx="cyber"] .brand{font-size:18px;text-transform:uppercase;letter-spacing:.08em}
+html[data-fx="cyber"] :is(#cal-title, .board-bar h2, .panel-head h2){font-size:1.05em}
+html[data-fx="cyber"] .board-empty .be-big{font-family:var(--font-cyber);font-style:italic;color:color-mix(in srgb, var(--cy-yellow) 60%, transparent)}
+html[data-fx="cyber"] :is(.nav-btn, .brand, h1, h2):hover{animation:cy-glitch .34s steps(1) 1}
+@keyframes cy-glitch{
+  0%  {transform:translate(0,0);text-shadow:-2px 0 var(--cy-magenta), 2px 0 var(--cy-cyan)}
+  20% {transform:translate(-2px,1px) skewX(-8deg);text-shadow:3px 0 var(--cy-magenta), -3px 0 var(--cy-cyan)}
+  40% {transform:translate(2px,-1px);text-shadow:-1px 0 var(--cy-magenta), 1px 0 var(--cy-cyan);clip-path:inset(30% 0 20% 0)}
+  60% {transform:translate(-1px,0) skewX(6deg);text-shadow:2px 0 var(--cy-cyan), -2px 0 var(--cy-magenta);clip-path:none}
+  80% {transform:translate(1px,1px);text-shadow:-1px 0 var(--cy-magenta), 1px 0 var(--cy-cyan)}
+  100%{transform:none}
+}
+html[data-fx="cyber"] ::selection{background:color-mix(in srgb, var(--cy-cyan) 35%, transparent);color:#fff}
+
+/* ---- 6. the sandevistan tab switch (cyber.js) ----
+   the old tab dashes off to the left and the new one in from the right,
+   each leaving a trail of tinted afterimages; the motion is fast, nearly
+   stops in the middle (time slowing down), then snaps into place */
+.sv-fx{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
+.sv-ghost{position:absolute!important;inset:0;width:100%;height:100%;display:flex!important;pointer-events:none}
+.sv-ghost.sv-echo{mix-blend-mode:screen}
+.sv-out{animation:sv-out var(--dur) linear var(--delay) both}
+.sv-in{animation:sv-in var(--dur) linear var(--delay) both}
+@keyframes sv-out{
+  0%  {transform:translateX(0);opacity:var(--o)}
+  22% {transform:translateX(-70px);opacity:var(--o)}
+  70% {transform:translateX(-95px);opacity:calc(var(--o) * .8)}
+  100%{transform:translateX(-260px);opacity:0}
+}
+@keyframes sv-in{
+  0%  {transform:translateX(220px);opacity:0}
+  18% {transform:translateX(90px);opacity:var(--o)}
+  70% {transform:translateX(60px);opacity:var(--o)}
+  100%{transform:translateX(0);opacity:var(--o-end)}
+}
+/* the cyan/magenta flash of time slowing down */
+.sv-flash{position:absolute;inset:0;mix-blend-mode:screen;
+  background:linear-gradient(90deg, color-mix(in srgb, var(--cy-cyan) 14%, transparent), transparent 40%, transparent 60%, color-mix(in srgb, var(--cy-magenta) 12%, transparent));
+  animation:sv-flash var(--dur) ease-out both}
+@keyframes sv-flash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){
+  .sv-fx{display:none}
+  html[data-fx="cyber"] :is(.nav-btn, .brand, h1, h2):hover{animation:none}
+}

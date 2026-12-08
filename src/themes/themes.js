@@ -11,6 +11,8 @@
    fx: 'scroll' dresses the app as a hanging scroll and paints an ink
    stroke on a tab change; Projects opens behind a sage dragon
    (scroll.css, scroll.js). favicon: 'seal' — a red seal stamp.
+   fx: 'cyber' adds a neon grid, cut corners, HUD brackets and scanlines,
+   and a "sandevistan" afterimage dash on a tab change (cyber.css, cyber.js).
    Placeholders ({ placeholder: true }) are "???" cards: they can
    be centered in the carousel, but leave the theme as it is.
 ============================================================ */
@@ -88,13 +90,29 @@ const CHINESE_SCROLL = {
   '--shadow-md': '0 6px 18px rgba(70,45,15,.16)', '--shadow-lg': '0 18px 42px rgba(70,45,15,.24)'
 };
 
+/* a neon city at night: near-black blue, acid yellow as the accent, cyan lines
+   and magenta warnings; strong neon (cyber.css adds the grid, cut corners, HUD
+   brackets, scanlines and the display font; cyber.js the sandevistan) */
+const CYBERPUNK = {
+  '--accent': '#FCE205', '--accent-dim': '#C9B400', '--accent-bright': '#FFF35C',
+  '--accent-pale': '#FFF7A1', '--accent-tint': '#FFFBD1', '--accent-iris': '#00F0FF',
+  '--ink': '#DDEEF2', '--ink-bright': '#F4FDFF', '--ink-soft': '#ADC6CC', '--muted': '#6C8890',
+  '--dim': '#4A6068', '--dim-2': '#3A4C54', '--dim-3': '#2C3B42',
+  '--bg-deep': '#04060A', '--bg': '#06080D', '--bg-side': '#080B11', '--surface-weekend': '#0A0E15',
+  '--surface': '#0C1118', '--surface2': '#111823', '--hover': '#121B26', '--hover2': '#1A2736',
+  '--line': '#173039', '--scrollbar': '#1F434C', '--overlay': '#010306',
+  '--danger': '#FF2A6D', '--brand-eye': '#05070A', '--brand-pupil': '#04060A',
+  '--glow': '#FCE205', '--glow-bright': '#FFF35C', '--today-ink': '#00F0FF',
+  '--shadow-md': '0 8px 22px rgba(0,0,0,.6)', '--shadow-lg': '0 22px 48px rgba(0,0,0,.75)'
+};
+
 export const THEMES = [
   { id: 'ideally', name: 'Ideally', glow: 'neon', tokens: IDEALLY },
   { id: 'ethereal-white', name: 'Ethereal White', glow: 'soft', light: true, tokens: ETHEREAL_WHITE },
   { id: 'polarized-dark', name: 'Polarized Dark', glow: 'flat', tokens: POLARIZED_DARK },
   { id: 'sakura', name: 'Sakura', glow: 'soft', light: true, fx: 'sakura', tokens: SAKURA },
   { id: 'chinese-scroll', name: 'Chinese Scroll', glow: 'flat', light: true, fx: 'scroll', favicon: 'seal', tokens: CHINESE_SCROLL },
-  { id: 'placeholder-2', name: '???', placeholder: true }
+  { id: 'cyberpunk', name: 'Cyberpunk', glow: 'neon', fx: 'cyber', tokens: CYBERPUNK }
 ];
 export const DEFAULT_THEME = 'ideally';
 export const themeById = id => THEMES.find(t => t.id === id && !t.placeholder) || null;

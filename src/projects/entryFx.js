@@ -14,6 +14,7 @@ const SHADES = ['--accent', '--accent-bright', '--accent-dim', '--accent-pale', 
 export function playEntry(viewEl){
   viewEl.querySelector('.pj-fx')?.remove();
   if (themeFx() === 'scroll'){ playDragon(viewEl); return; }   // Chinese Scroll: the sage dragon instead
+  if (themeFx() === 'cyber') return;                            // Cyberpunk: the sandevistan (cyber.js) covers it
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const W = viewEl.clientWidth, H = viewEl.clientHeight;
   if (!W || !H) return;

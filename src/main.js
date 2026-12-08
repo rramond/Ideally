@@ -2,6 +2,7 @@ import './themes/tokens.css';
 import './themes/theme.css';
 import './themes/sakura.css';
 import './themes/scroll.css';
+import './themes/cyber.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/notes.css';
@@ -16,6 +17,7 @@ import './styles/reminders.css';
 import './themes/themePicker.js';   // applies the saved theme (theme.js) and wires the Themes dropdown
 import './themes/petals.js';        // Sakura: a gust of petals on every tab change
 import './themes/scroll.js';        // Chinese Scroll: an ink stroke on every tab change
+import { tabSwitch } from './themes/cyber.js';   // Cyberpunk: the sandevistan tab switch
 import './notes.js';
 import './calendar/calendar.js';
 import { openEventEditor } from './calendar/eventEditor.js';
@@ -43,6 +45,7 @@ const navBtns = document.querySelectorAll('.nav-main .nav-btn[data-view]');
 
 let lastView = null;
 function applyState({ view, calMode, blocks, periods, reminders, types, typeId, projectId }){
+  const prevView = document.querySelector('main > .view.active');
   navBtns.forEach(b => b.classList.toggle('active', b.dataset.view === view));
   views.forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   if (view === 'board'){ renderArrows(); renderHandles(); }
@@ -61,6 +64,9 @@ function applyState({ view, calMode, blocks, periods, reminders, types, typeId, 
      each time the tab is entered from another tab */
   applyProjectsState(view === 'projects', view === 'projects' ? projectId || null : null, view === 'projects' && lastView !== 'projects');
   lastView = view;
+  /* Cyberpunk: the sandevistan, when the tab really changed */
+  const nextView = document.getElementById('view-' + view);
+  if (prevView && prevView !== nextView) tabSwitch(prevView, nextView);
 }
 initHistory({ view: 'notes', calMode: false, ...PANEL_OFF }, applyState);
 
