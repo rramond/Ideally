@@ -13,7 +13,7 @@ import { normalizeItem } from './roadmap.js';
      board:    { items: [...], arrows: [...], view: { x, y, z } } }   (2f) the whiteboard:
        sticky { id, kind: 'sticky', x, y, w, h, color, text }
        file   { id, kind: 'file', fileId, x, y, w, h }        a card for one of `files`
-       arrow  { id, from, to }                                (2i) item ids
+       arrow  { id, from, to, fromSide?, toSide? }            (2i) item ids; a side ('t' 'r' 'b' 'l') when pinned to it
    contentCount() feeds the droplet sizes.
 ============================================================ */
 let projects = store.get('ideally.projects', []);

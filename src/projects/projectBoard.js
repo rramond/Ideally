@@ -5,7 +5,8 @@ import { toast, hideToast } from '../lib/toast.js';
 import { attachColorWheel } from '../colorWheel.js';
 import { getProject, updateProject } from './projects.js';
 import { getFileBlob } from './fileStore.js';
-import { sideAnchors, arrowD, pointBox } from '../lib/arrows.js';
+import { sideAnchors, arrowD } from '../lib/arrows.js';
+import { connectors, pin } from '../lib/connectors.js';
 import { addFiles, openFile, downloadFile, deleteFile, sizeLabel, extOf, isImage, kindColor } from './projectFiles.js';
 
 /* ============================================================
@@ -25,8 +26,9 @@ import { addFiles, openFile, downloadFile, deleteFile, sizeLabel, extOf, isImage
      shape), drag empty space to pan, wheel zooms, the % pill resets;
      Delete / Backspace removes the selected item
    - arrows (2i), like the Vision board's Connect: Connect, then
-     click two items (or right-click one → Connect from here). Click
-     an arrow to select it (drag its round ends onto another item to
+     click two items (or right-click one → Connect from here), or drag
+     from a dot at the middle of an item's side; ends snap to those
+     dots (src/lib/connectors.js). Click an arrow to select it (drag its round ends onto another item to
      re-anchor), double-click or Delete removes it; right-click:
      Reverse / Delete. Removing an item removes its arrows.
    - undo, like the Vision board's: the delete message has an Undo
@@ -141,7 +143,8 @@ export function mountBoard(root, projectId){
     '</defs>';
   const arrowG = document.createElementNS(SVGNS, 'g');
   const handleG = document.createElementNS(SVGNS, 'g');
-  svg.append(arrowG, handleG);
+  const linkG = document.createElementNS(SVGNS, 'g');
+  svg.append(arrowG, linkG, handleG);
 
   /* ---- view: pan + zoom ---- */
   const view = { x: 0, y: 0, z: 1, ...board().view };
@@ -151,6 +154,7 @@ export function mountBoard(root, projectId){
     stage.style.backgroundSize = (26 * view.z) + 'px ' + (26 * view.z) + 'px';
     stage.style.backgroundPosition = view.x + 'px ' + view.y + 'px';
     pill.textContent = Math.round(view.z * 100) + '%';
+    links.reset();
     renderHandles();     // they keep their size on screen
   }
   const flushView = () => {
@@ -252,6 +256,7 @@ export function mountBoard(root, projectId){
   }
 
   function render(){
+    links.reset();
     world.innerHTML = '';
     els.clear();
     const b = board();
@@ -281,13 +286,24 @@ export function mountBoard(root, projectId){
   /* ---- arrows (2i) ---- */
   const arrows = () => board().arrows || (board().arrows = []);
   let selArrow = null;                       // id of the selected arrow
-  const connect = { on: false, from: null }; // Connect mode, and the item it starts from
+  const connect = { on: false, from: null, side: null }; // Connect mode, the item it starts from and its side (if one was picked)
   /* an item's box on the board (an image's height is known once it has loaded) */
   const boxOf = id => {
     const it = find(id), d = els.get(id);
     if (!it) return null;
     return { x: it.x, y: it.y, w: it.w, h: it.h || (d ? d.offsetHeight : 0) || it.w * 0.75 };
   };
+  /* dots on the hovered item, drawing an arrow from one, and snapping ends to them */
+  const links = connectors({
+    stage, group: linkG, marker: 'url(#' + mk + '-hot)',
+    zoom: () => view.z,
+    toWorld: e => toWorld(e.clientX, e.clientY),
+    items: () => board().items.map(it => ({ id: it.id, box: boxOf(it.id) })),
+    elOf: id => els.get(id),
+    connecting: () => connect.on ? { id: connect.from, side: connect.side } : null,
+    onLink: link,
+    onTap: (id, side) => setConnect(true, id, side)
+  });
   const arrowMarker = hot => 'url(#' + mk + (hot ? '-hot' : '') + ')';
   function renderArrows(){
     arrowG.innerHTML = '';
@@ -302,7 +318,7 @@ export function mountBoard(root, projectId){
       const line = document.createElementNS(SVGNS, 'path');
       line.setAttribute('class', 'arrow' + (ar.id === selArrow ? ' sel' : ''));
       line.setAttribute('marker-end', arrowMarker(ar.id === selArrow));
-      const d = arrowD(a, b);
+      const d = arrowD(a, b, ar.fromSide, ar.toSide);
       hit.setAttribute('d', d); line.setAttribute('d', d);
       g.addEventListener('mouseenter', () => line.setAttribute('marker-end', arrowMarker(true)));
       g.addEventListener('mouseleave', () => line.setAttribute('marker-end', arrowMarker(ar.id === selArrow)));
@@ -316,7 +332,7 @@ export function mountBoard(root, projectId){
     arrowG.querySelectorAll('.pj-arrow').forEach(g => {
       const ar = arrows().find(x => x.id === g.dataset.arrow);
       const a = ar && boxOf(ar.from), b = ar && boxOf(ar.to);
-      if (a && b){ const d = arrowD(a, b); g.querySelectorAll('path').forEach(p => p.setAttribute('d', d)); }
+      if (a && b){ const d = arrowD(a, b, ar.fromSide, ar.toSide); g.querySelectorAll('path').forEach(p => p.setAttribute('d', d)); }
     });
     renderHandles();
   }
@@ -338,6 +354,8 @@ export function mountBoard(root, projectId){
     const ar = arrows().find(a => a.id === id);
     if (!ar) return;
     [ar.from, ar.to] = [ar.to, ar.from];
+    const { fromSide, toSide } = ar;
+    pin(pin(ar, 'from', toSide), 'to', fromSide);
     save(); renderArrows();
   }
   /* a link between two items (either way round) is made only once */
@@ -349,7 +367,7 @@ export function mountBoard(root, projectId){
     const ar = selArrow && arrows().find(a => a.id === selArrow);
     const a = ar && boxOf(ar.from), b = ar && boxOf(ar.to);
     if (!a || !b) return;
-    const { p1, p2 } = sideAnchors(a, b);
+    const { p1, p2 } = sideAnchors(a, b, ar.fromSide, ar.toSide);
     [['from', p1], ['to', p2]].forEach(([end, p]) => {
       const c = document.createElementNS(SVGNS, 'circle');
       c.setAttribute('class', 'a-handle');
@@ -360,30 +378,27 @@ export function mountBoard(root, projectId){
       handleG.appendChild(c);
     });
   }
-  /* the topmost item under a board point */
-  function itemAt(p){
-    const its = board().items;
-    for (let i = its.length - 1; i >= 0; i--){
-      const b = boxOf(its[i].id);
-      if (b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return its[i];
-    }
-    return null;
-  }
-  function setConnect(on, from = null){
+  function setConnect(on, from = null, side = null){
+    links.reset();
     connect.on = on;
+    connect.side = on ? side : null;
     if (connect.from && els.get(connect.from)) els.get(connect.from).classList.remove('link-from');
     connect.from = on ? from : null;
     if (connect.from && els.get(connect.from)) els.get(connect.from).classList.add('link-from');
     connectBtn.classList.toggle('on', on);
     stage.classList.toggle('connecting', on);
   }
-  function connectClick(id){
-    if (!connect.from){ setConnect(true, id); return; }
-    if (connect.from !== id){
-      if (linked(connect.from, id)) toast('Those two are already linked');
-      else { arrows().push({ id: uid(), from: connect.from, to: id }); save(); renderArrows(); }
-    }
+  function link({ from, fromSide, to, toSide }){
+    if (linked(from, to)) toast('Those two are already linked');
+    else { arrows().push(pin(pin({ id: uid(), from, to }, 'from', fromSide), 'to', toSide)); save(); renderArrows(); }
     setConnect(false);
+  }
+  /* a click near a side picks that side, in the middle the facing one */
+  function connectClick(id, e){
+    const side = links.sideFor(id, e);
+    if (!connect.from) setConnect(true, id, side);
+    else if (connect.from === id) setConnect(false);
+    else link({ from: connect.from, fromSide: connect.side, to: id, toSide: side });
   }
 
   function select(id){
@@ -482,14 +497,14 @@ export function mountBoard(root, projectId){
       /* drag an end of the selected arrow */
       const ar = arrows().find(a => a.id === selArrow);
       if (!ar) return;
-      act = { mode: 'end', ar, end: handle.dataset.end, handle, hover: null };
+      act = { mode: 'end', ar, end: handle.dataset.end, handle, at: null };
     } else if (arrowEl){
       if (connect.on) setConnect(false);
       selectArrow(arrowEl.dataset.arrow);
       e.preventDefault();
       return;
     } else if (connect.on && d){
-      connectClick(d.dataset.id);
+      connectClick(d.dataset.id, e);
       e.preventDefault();
       return;
     } else if (!d){
@@ -519,18 +534,12 @@ export function mountBoard(root, projectId){
       return;
     }
     if (act.mode === 'end'){
-      const { ar, end } = act, p = toWorld(e.clientX, e.clientY);
-      act.handle.setAttribute('cx', p.x); act.handle.setAttribute('cy', p.y);
-      const a = boxOf(ar.from), b = boxOf(ar.to);
-      const path = arrowG.querySelector('[data-arrow="' + ar.id + '"]');
-      if (path && a && b){
-        const d = end === 'from' ? arrowD(pointBox(p), b) : arrowD(a, pointBox(p));
-        path.querySelectorAll('path').forEach(x => x.setAttribute('d', d));
-      }
-      const hit = itemAt(p), other = end === 'from' ? ar.to : ar.from;
-      if (act.hover) act.hover.classList.remove('link-from');
-      act.hover = hit && hit.id !== other ? els.get(hit.id) : null;
-      if (act.hover) act.hover.classList.add('link-from');
+      const { ar, end } = act;
+      const other = end === 'from' ? { id: ar.to, side: ar.toSide } : { id: ar.from, side: ar.fromSide };
+      const at = act.at = links.track(toWorld(e.clientX, e.clientY), other, end);
+      if (!at) return;
+      act.handle.setAttribute('cx', at.tip.x); act.handle.setAttribute('cy', at.tip.y);
+      arrowG.querySelectorAll('[data-arrow="' + ar.id + '"] path').forEach(x => x.setAttribute('d', at.d));
       return;
     }
     const dx = (e.clientX - act.sx) / view.z, dy = (e.clientY - act.sy) / view.z;
@@ -560,12 +569,12 @@ export function mountBoard(root, projectId){
     stage.classList.remove('panning');
     if (a.mode === 'pan'){ saveView(); return; }
     if (a.mode === 'end'){
-      if (a.hover) a.hover.classList.remove('link-from');
-      const hit = e.type === 'pointerup' ? itemAt(toWorld(e.clientX, e.clientY)) : null;
+      links.clear();
+      const to = e.type === 'pointerup' && a.at && a.at.to;
       const other = a.end === 'from' ? a.ar.to : a.ar.from;
-      if (hit && hit.id !== other && hit.id !== a.ar[a.end]){
-        if (linked(hit.id, other, a.ar.id)) toast('Those two are already linked');
-        else { a.ar[a.end] = hit.id; save(); }
+      if (to){
+        if (linked(to.id, other, a.ar.id)) toast('Those two are already linked');
+        else { a.ar[a.end] = to.id; pin(a.ar, a.end, to.side); save(); }
       }
       renderArrows();
       return;
@@ -715,6 +724,7 @@ export function mountBoard(root, projectId){
     },
     /* Esc on the project page: leave Connect mode / unselect the arrow first (true = handled) */
     escape(){
+      if (links.cancel()) return true;
       if (connect.on){ setConnect(false); return true; }
       if (selArrow){ selectArrow(null); return true; }
       return false;

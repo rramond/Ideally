@@ -2,7 +2,8 @@ import { store } from './lib/storage.js';
 import { uid, clamp, shade } from './lib/utils.js';
 import { toast, hideToast } from './lib/toast.js';
 import { attachColorWheel } from './colorWheel.js';
-import { sideAnchors, arrowD, pointBox } from './lib/arrows.js';
+import { sideAnchors, arrowD } from './lib/arrows.js';
+import { connectors, pin } from './lib/connectors.js';
 import { sanitizeHtml, stripStyle, styleRange, rangeEvery, rangeStartElement, rgbToHex } from './lib/richText.js';
 
 /* ============================================================
@@ -18,7 +19,7 @@ stickies.forEach(s => { if (!s.w) s.w = 190; if (!s.h) s.h = 170; });
 let arrows = store.get('ideally.arrows', []);
 let zCounter = stickies.reduce((m,s) => Math.max(m, s.z || 1), 1);
 let activeColor = store.get('ideally.activeColor', DEFAULT_STICKY_COLOR); // color of every NEW sticky until changed
-let connectMode = false, connectFrom = null;
+let connectMode = false, connectFrom = null, connectSide = null;   // connectSide: the side picked on the first item, if any
 let selectedArrow = null;
 let selectedItem = null;             // id of the selected sticky/title
 let textRange = null, textItemId = null; // highlighted text inside an item, if any
@@ -46,6 +47,7 @@ function applyView(){
   stage.style.backgroundPosition = pan.x + 'px ' + pan.y + 'px';
   stage.style.backgroundSize = (26 * zoom) + 'px ' + (26 * zoom) + 'px';
   zoomPill.textContent = Math.round(zoom * 100) + '%';
+  links.reset();
   renderHandles();
 }
 function clientToWorld(e){
@@ -106,8 +108,30 @@ attachColorWheel(colorSwatch, () => activeColor, hex => {
   store.set('ideally.activeColor', hex);
 });
 
-/* ---- arrow geometry: src/lib/arrows.js ---- */
-const fakeSticky = pointBox;
+/* ---- arrows: { id, from, to, fromSide?, toSide? } — a side ('t' 'r' 'b' 'l') is set when
+   that end was snapped to it by hand, else it sits on the facing side.
+   Geometry: src/lib/arrows.js; dots, drawing and snapping: src/lib/connectors.js ---- */
+const linked = (x, y) => arrows.some(a => (a.from === x && a.to === y) || (a.from === y && a.to === x));
+function link({ from, fromSide, to, toSide }){
+  if (linked(from, to)) toast('Those two are already linked');
+  else {
+    arrows.push(pin(pin({ id: uid(), from, to }, 'from', fromSide), 'to', toSide));
+    saveArrows(); renderArrows();
+  }
+  setConnectMode(false);
+}
+const links = connectors({
+  stage,
+  group: document.getElementById('arrow-connectors'),
+  marker: 'url(#arrowhead-hot)',
+  zoom: () => zoom,
+  toWorld: clientToWorld,
+  items: () => [...stickies].sort((x, y) => (x.z || 0) - (y.z || 0)).map(s => ({ id: s.id, box: s })),
+  elOf: id => stickyEls[id],
+  connecting: () => connectMode ? { id: connectFrom, side: connectSide } : null,
+  onLink: link,
+  onTap(id, side){ setConnectMode(true); startConnect(id, side); }
+});
 
 export function renderArrows(){
   arrowPaths.innerHTML = '';
@@ -117,7 +141,7 @@ export function renderArrows(){
     if (!a || !b) return;
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('class', 'arrow' + (ar.id === selectedArrow ? ' sel' : ''));
-    path.setAttribute('d', arrowD(a, b));
+    path.setAttribute('d', arrowD(a, b, ar.fromSide, ar.toSide));
     path.setAttribute('marker-end', ar.id === selectedArrow ? 'url(#arrowhead-hot)' : 'url(#arrowhead)');
     path.dataset.id = ar.id;
     path.addEventListener('mouseenter', () => path.setAttribute('marker-end', 'url(#arrowhead-hot)'));
@@ -143,7 +167,7 @@ function updateArrows(){
     if (!ar) return;
     const a = stickies.find(s => s.id === ar.from);
     const b = stickies.find(s => s.id === ar.to);
-    if (a && b) path.setAttribute('d', arrowD(a, b));
+    if (a && b) path.setAttribute('d', arrowD(a, b, ar.fromSide, ar.toSide));
   });
   renderHandles();
 }
@@ -157,7 +181,7 @@ export function renderHandles(){
   const a = stickies.find(s => s.id === ar.from);
   const b = stickies.find(s => s.id === ar.to);
   if (!a || !b) return;
-  const { p1, p2 } = sideAnchors(a, b);
+  const { p1, p2 } = sideAnchors(a, b, ar.fromSide, ar.toSide);
   [['from', p1], ['to', p2]].forEach(([end, p]) => {
     const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     c.setAttribute('class', 'a-handle');
@@ -169,41 +193,28 @@ export function renderHandles(){
   });
 }
 
-function stickyAt(wp){
-  const sorted = [...stickies].sort((x, y) => (y.z || 0) - (x.z || 0));
-  return sorted.find(s => wp.x >= s.x && wp.x <= s.x + s.w && wp.y >= s.y && wp.y <= s.y + s.h) || null;
-}
-
 function startHandleDrag(e, ar, end, handle){
   e.stopPropagation();
   handle.setPointerCapture(e.pointerId);
   const path = arrowPaths.querySelector('[data-id="' + ar.id + '"]');
-  let hoverEl = null;
-  const otherId = end === 'from' ? ar.to : ar.from;
+  const other = end === 'from' ? { id: ar.to, side: ar.toSide } : { id: ar.from, side: ar.fromSide };
+  let at = null;       // where the end is now (connectors.js): snapped to an item's side, or loose
 
   const move = ev => {
-    const wp = clientToWorld(ev);
-    handle.setAttribute('cx', wp.x); handle.setAttribute('cy', wp.y);
-    const a = stickies.find(s => s.id === ar.from);
-    const b = stickies.find(s => s.id === ar.to);
-    if (path && a && b){
-      path.setAttribute('d', end === 'from' ? arrowD(fakeSticky(wp), b) : arrowD(a, fakeSticky(wp)));
-    }
-    const hit = stickyAt(wp);
-    if (hoverEl) hoverEl.classList.remove('link-from');
-    hoverEl = hit && hit.id !== otherId ? stickyEls[hit.id] : null;
-    if (hoverEl) hoverEl.classList.add('link-from');
+    at = links.track(clientToWorld(ev), other, end);
+    if (!at) return;
+    handle.setAttribute('cx', at.tip.x); handle.setAttribute('cy', at.tip.y);
+    if (path) path.setAttribute('d', at.d);
   };
-  const up = ev => {
+  const up = () => {
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', up);
-    if (hoverEl) hoverEl.classList.remove('link-from');
-    const wp = clientToWorld(ev);
-    const hit = stickyAt(wp);
-    if (hit && hit.id !== otherId){
+    links.clear();
+    const to = at && at.to;
+    if (to){
       const dup = arrows.some(x => x.id !== ar.id &&
-        ((x.from === (end==='from'?hit.id:ar.from) && x.to === (end==='to'?hit.id:ar.to))));
-      if (!dup){ ar[end] = hit.id; saveArrows(); }
+        ((x.from === (end==='from'?to.id:ar.from) && x.to === (end==='to'?to.id:ar.to))));
+      if (!dup){ ar[end] = to.id; pin(ar, end, to.side); saveArrows(); }
     }
     renderArrows(); renderHandles();
   };
@@ -214,7 +225,8 @@ function startHandleDrag(e, ar, end, handle){
 /* ---- connect mode ---- */
 function setConnectMode(on){
   connectMode = on;
-  connectFrom = null;
+  connectFrom = connectSide = null;
+  links.reset();
   connectBtn.classList.toggle('on', on);
   stage.classList.toggle('connecting', on);
   Object.values(stickyEls).forEach(el => el.classList.remove('link-from'));
@@ -222,6 +234,7 @@ function setConnectMode(on){
 connectBtn.addEventListener('click', () => setConnectMode(!connectMode));
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape'){
+    links.cancel();
     if (connectMode) setConnectMode(false);
     if (selectedArrow){ selectedArrow = null; renderArrows(); renderHandles(); }
     if (!document.activeElement.isContentEditable) selectItem(null);
@@ -251,20 +264,16 @@ document.addEventListener('keydown', e => {
   }
 });
 
-function handleConnectClick(s, el){
-  if (!connectFrom){
-    connectFrom = s.id;
-    el.classList.add('link-from');
-    return;
-  }
+function startConnect(id, side){
+  connectFrom = id; connectSide = side;
+  if (stickyEls[id]) stickyEls[id].classList.add('link-from');
+}
+/* a click near a side picks that side, in the middle the facing one */
+function handleConnectClick(s, e){
+  const side = links.sideFor(s.id, e);
+  if (!connectFrom){ startConnect(s.id, side); return; }
   if (connectFrom === s.id){ setConnectMode(false); return; }
-  const exists = arrows.some(a =>
-    (a.from === connectFrom && a.to === s.id) || (a.from === s.id && a.to === connectFrom));
-  if (!exists){
-    arrows.push({ id: uid(), from: connectFrom, to: s.id });
-    saveArrows(); renderArrows();
-  }
-  setConnectMode(false);
+  link({ from: connectFrom, fromSide: connectSide, to: s.id, toSide: side });
 }
 
 /* ---- text formatting: the highlighted text if there is some,
@@ -412,6 +421,7 @@ function applyTransform(el, s, tiltX = 0, tiltY = 0, lift = 0){
 }
 
 function renderBoard(){
+  links.reset();
   floor.innerHTML = '';
   Object.keys(stickyEls).forEach(k => delete stickyEls[k]);
   boardEmpty.style.display = stickies.length ? 'none' : 'flex';
@@ -642,7 +652,7 @@ function buildSticky(s){
 
   let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
   el.addEventListener('pointerdown', e => {
-    if (connectMode){ handleConnectClick(s, el); return; }
+    if (connectMode){ handleConnectClick(s, e); return; }
     selectItem(s.id);
     if (text.isContentEditable) return;
     dragging = true;
