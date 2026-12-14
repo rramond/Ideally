@@ -35,3 +35,12 @@ h) ✅ DONE — saved note text is cleaned before display (no scripts or other H
 i) ✅ DONE — fixed: resize grip and × button could be unclickable because the hover tilt pushed them behind the board
 
 j) ✅ DONE — Delete works like Backspace; a selected arrow is deleted before a selected note; keys do nothing outside the board or while typing
+
+
+k) ✅ DONE — undo after deleting: deleting a note or title (× button, Delete or Backspace) shows a "Note deleted" message with an Undo button for 6 seconds; Ctrl+Z on the board does the same, one deletion at a time, up to 50 back until the page is reloaded. The note returns exactly where it was, with its arrows. A deleted arrow comes back with Ctrl+Z too. While typing in a note, Ctrl+Z stays the normal text undo
+
+
+l) ✅ DONE — arrows snap to the middle of the sides (Vision board and project boards): hovering a note, title or file shows a dot at the middle of each side. Drag from a dot to another item to link them; near an item the end snaps to the closest side (its dot lights up) and stays pinned there when things are moved; over the middle of an item it takes the side facing the other one and keeps following it, as before. A click on a dot starts Connect from it. The same snapping works when dragging a selected arrow's end (also to another side of the same item) and in Connect mode, which now draws a dashed preview to the cursor. Esc, or letting go over empty space, drops the arrow. Anchors follow a tilted note's rotation. Arrows made earlier are unchanged until an end is dragged (src/lib/connectors.js, arrows.js)
+
+
+m) ✅ DONE — moving an existing arrow's start or end (Vision board and project boards): click an arrow to select it and a round handle shows on each end; drag one to another side or another item, and it snaps like a new arrow. Esc, or letting go over empty space, puts the end back. While an arrow is selected, hovering shows no side dots; with none selected (click the board or an item, or Esc) every side shows its dot, so several arrows can start from the same one. Vision board arrows are easier to hit. Drawing an arrow between two items that are already linked moves that arrow instead of being refused

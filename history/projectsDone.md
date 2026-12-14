@@ -44,3 +44,12 @@ i) ✅ DONE — ARROWS ON THE PROJECT BOARD (like the Vision board's Connect): C
 j) ✅ DONE — COMBINED ROADMAP: a Roadmap button at the top right of the droplets page opens every project's roadmap items in one page ("All projects · Roadmap"), with the same Columns / List / Timeline views and item side panel. Each item is tagged with its project (chip + colored edge on cards, a Project column in the List, a colored square on the Timeline, the project's name in the panel). The Filter gains a Project group; the List can be grouped by Project; "+ Item" (and + Create, double-click on the Timeline) adds to the project picked beside it, or to the only filtered project. Dragging a card between columns keeps each project's own order. View / sort choices are remembered separately from a project's. Esc / the logo go back to the droplets
 
 k) ✅ DONE — ROADMAP ON THE CALENDAR: roadmap items with an exact date (a day or a span) show in their project's color — in the week view as all-day bars under the day headers (a span is one bar across its days, named on its first shown day), in the month view as small markers beside the day number (diamond = one day, bar = span), and in the day's details with their status and project. Done items are faded / struck through; months and quarters (rough dates) are left out. Clicking one opens its project on the Roadmap with the item in the side panel. The flag button in the calendar bar shows / hides them (remembered)
+
+
+m) ✅ DONE — UNDO ON THE PROJECT BOARD, like the Vision board's: deleting a sticky or taking a file card off the board shows a message with an Undo button for 6 seconds; Ctrl+Z brings back the last removed item (with its arrows) or arrow, one at a time, up to 50 back until the page is reloaded. Each project has its own undo list, which survives switching to another section and back. A file deleted from Files is gone for good, so its card can't be brought back. While typing in a sticky, Ctrl+Z stays the normal text undo
+
+
+n) ✅ DONE — ARROWS SNAP TO THE MIDDLE OF THE SIDES on the project board too: dots on the hovered sticky / file, drag from one to link, ends snap and stay pinned; Reverse direction swaps the pinned sides along. Details in visionDone.md, extras l
+
+
+o) ✅ DONE — click an arrow to move its ends, side dots while no arrow is selected, on the project board too. Details in visionDone.md, extras m
