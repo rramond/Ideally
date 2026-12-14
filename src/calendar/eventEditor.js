@@ -1,5 +1,5 @@
 import { uid, clamp } from '../lib/utils.js';
-import { pad, parseIso, addDays, isoDate, toHours, fromHours } from '../lib/dates.js';
+import { pad, parseIso, addDays, isoDate, toHours, fromHours, endAfter } from '../lib/dates.js';
 import { openPopup, closePopup, isPopupOpen } from '../lib/history.js';
 import { addCloseX } from '../lib/popups.js';
 import { toast } from '../lib/toast.js';
@@ -41,8 +41,6 @@ function parseTime(str, isEnd){
 
 /* hours from start to end; an end before the start is on the next day */
 const span = (start, end) => { const d = toHours(end) - toHours(start); return d < 0 ? d + 24 : d; };
-/* the end time `dur` hours after start (wraps past midnight; exactly midnight → 24:00) */
-const endAfter = (start, dur) => { const h = toHours(start) + dur; return fromHours(h > 24 ? h - 24 : h); };
 
 const TEMPLATE =
   '<div class="ee-head">' +

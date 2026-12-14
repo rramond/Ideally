@@ -12,3 +12,5 @@ export const fromHours = h => {
   const mins = Math.round(h * 60);
   return pad(Math.floor(mins / 60)) + ':' + pad(mins % 60);
 };
+/* the end time `dur` hours after start (wraps past midnight; exactly midnight → 24:00) */
+export const endAfter = (start, dur) => { const h = toHours(start) + dur; return fromHours(h > 24 ? h - 24 : h); };

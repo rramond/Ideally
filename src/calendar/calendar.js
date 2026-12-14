@@ -444,16 +444,20 @@ function startResize(pe, block, timeEl, ev, edge, start, end){
 }
 
 /* the half-hour slot under the cursor, for dropping a time block of `dur`
-   hours: { date, hour, grid } or null when not over a day's hours.
-   The block snaps to hour / half-hour rows and always ends by 24:00. */
-export function slotAt(x, y, dur){
+   hours: { date, hour, grid, nextGrid } or null when not over a day's hours.
+   The block snaps to hour / half-hour rows and may run past midnight; nextGrid is
+   the next day's column (null when it isn't shown). With `sameDay`, or a full 24
+   hours long, it is kept inside the day instead. */
+export function slotAt(x, y, dur, sameDay = false){
   const target = document.elementFromPoint(x, y);
   const body = target && target.closest('#week .day-body');
   if (!body || !hourPx) return null;
   const grid = body.querySelector('.day-grid');
   const h = Math.floor((y - grid.getBoundingClientRect().top) / hourPx * 2) / 2;
-  const latest = Math.max(0, Math.floor((24 - dur) * 2) / 2);
-  return { date: body.parentElement.dataset.date, hour: clamp(h, 0, latest), grid };
+  const latest = sameDay || dur >= 24 ? Math.max(0, Math.floor((24 - dur) * 2) / 2) : 23.5;
+  const date = body.parentElement.dataset.date;
+  const next = weekEl.querySelector('.day-col[data-date="' + isoDate(addDays(parseIso(date), 1)) + '"] .day-grid');
+  return { date, hour: clamp(h, 0, latest), grid, nextGrid: next };
 }
 
 /* clicking a ghost: a wave in the period's color rolls down from its date bar
