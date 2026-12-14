@@ -1,7 +1,7 @@
 import { uid, clamp } from '../lib/utils.js';
 import { store } from '../lib/storage.js';
 import { showContextMenu } from '../lib/contextMenu.js';
-import { toast } from '../lib/toast.js';
+import { toast, hideToast } from '../lib/toast.js';
 import { attachColorWheel } from '../colorWheel.js';
 import { getProject, updateProject } from './projects.js';
 import { getFileBlob } from './fileStore.js';
@@ -29,6 +29,9 @@ import { addFiles, openFile, downloadFile, deleteFile, sizeLabel, extOf, isImage
      an arrow to select it (drag its round ends onto another item to
      re-anchor), double-click or Delete removes it; right-click:
      Reverse / Delete. Removing an item removes its arrows.
+   - undo, like the Vision board's: the delete message has an Undo
+     button, and Ctrl+Z brings back the last removed item (with its
+     arrows) or arrow. A file deleted from Files is gone for good.
 ============================================================ */
 const SVGNS = 'http://www.w3.org/2000/svg';
 let markerSeq = 0;
@@ -49,6 +52,43 @@ const isDark = hex => {
   return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 140;
 };
 const editing = () => { const a = document.activeElement; return a && (/INPUT|TEXTAREA|SELECT/.test(a.tagName) || a.isContentEditable); };
+
+/* ---- undoing deletions ----
+   Per project, newest last, until the page is reloaded; kept outside the mounted board
+   so it survives switching sections. Entry: { item, index, arrows } for an item,
+   { arrows } for a lone arrow. */
+const MAX_UNDO = 50;
+const deleted = new Map();   // project id → entries
+let live = null;             // the board on screen: { projectId, restored(itemId) }
+function remember(projectId, entry){
+  if (!deleted.has(projectId)) deleted.set(projectId, []);
+  const list = deleted.get(projectId);
+  list.push(entry);
+  if (list.length > MAX_UNDO) list.shift();
+}
+function undoDelete(projectId){
+  const p = getProject(projectId), list = deleted.get(projectId) || [];
+  if (!p || !p.board) return;
+  hideToast();
+  while (list.length){
+    const { item, index, arrows } = list.pop();
+    /* a card whose file was deleted from Files meanwhile can't come back: try the one before */
+    if (item && item.kind === 'file' && !(p.files || []).some(f => f.id === item.fileId)) continue;
+    const items = p.board.items, have = p.board.arrows || [];
+    const ids = new Set(items.map(i => i.id));
+    if (item) ids.add(item.id);
+    /* an arrow returns if both ends are there and they weren't linked again meanwhile */
+    const back = arrows.filter(a => ids.has(a.from) && ids.has(a.to) &&
+      !have.some(b => (b.from === a.from && b.to === a.to) || (b.from === a.to && b.to === a.from)));
+    if (!item && !back.length) continue;
+    updateProject(projectId, () => {
+      if (item) items.splice(Math.min(index, items.length), 0, item);
+      p.board.arrows = [...have, ...back];
+    });
+    if (live && live.projectId === projectId) live.restored(item ? item.id : null);
+    return;
+  }
+}
 
 export function mountBoard(root, projectId){
   if (!getProject(projectId)) return { destroy(){} };
@@ -286,6 +326,10 @@ export function mountBoard(root, projectId){
     renderArrows();
   }
   function removeArrow(id){
+    const gone = arrows().filter(a => a.id === id);
+    if (!gone.length) return;
+    remember(projectId, { arrows: gone });
+    hideToast();   // its Undo would now bring back the arrow, not the item it names
     board().arrows = arrows().filter(a => a.id !== id);
     if (selArrow === id) selArrow = null;
     save(); renderArrows();
@@ -414,10 +458,15 @@ export function mountBoard(root, projectId){
   function removeItem(id){
     const it = find(id);
     if (!it) return;
+    const mine = a => a.from === id || a.to === id;
+    remember(projectId, { item: it, index: board().items.indexOf(it), arrows: arrows().filter(mine) });
     board().items = board().items.filter(i => i.id !== id);
+    board().arrows = arrows().filter(a => !mine(a));
     if (selected === id) selected = null;
+    if (connect.from === id) setConnect(false);
     save(); render();
-    if (it.kind === 'file') toast('Removed from the board — “' + (fileMeta(it.fileId) || {}).name + '” is still in Files');
+    toast(it.kind === 'file' ? 'Removed from the board — “' + (fileMeta(it.fileId) || {}).name + '” is still in Files' : 'Sticky deleted',
+      { label: 'Undo', run: () => undoDelete(projectId) });
   }
 
   /* ---- pointer: move, resize, pan ---- */
@@ -635,9 +684,16 @@ export function mountBoard(root, projectId){
   connectBtn.addEventListener('click', () => setConnect(!connect.on, connect.on ? null : selected));
 
   /* ---- keys: Delete / Backspace removes the selected arrow, else the selected
-     item (with its arrows); Enter edits a sticky ---- */
+     item (with its arrows); Enter edits a sticky; Ctrl+Z undoes the last deletion
+     (while typing it stays the text's own undo) ---- */
   const onKey = e => {
-    if ((!selected && !selArrow) || editing() || !stage.isConnected || !stage.offsetParent) return;
+    if (editing() || !stage.isConnected || !stage.offsetParent) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z'){
+      e.preventDefault();
+      undoDelete(projectId);
+      return;
+    }
+    if (!selected && !selArrow) return;
     if (e.key === 'Delete' || e.key === 'Backspace'){
       e.preventDefault();
       if (selArrow) removeArrow(selArrow); else removeItem(selected);
@@ -647,9 +703,11 @@ export function mountBoard(root, projectId){
   document.addEventListener('keydown', onKey);
 
   showSwatch(); applyView(); render();
+  const me = live = { projectId, restored(id){ render(); if (id) select(id); } };
 
   return {
     destroy(){
+      if (live === me) live = null;
       stopEditing(); flushView();
       document.removeEventListener('keydown', onKey);
       destroyWheel();
