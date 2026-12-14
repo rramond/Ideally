@@ -110,7 +110,7 @@ z) ✅ DONE — time blocks: the block overlay is the event overlay with a Durat
 
 aa) ✅ DONE — block list: click (or Enter) edits a block, right-click → Edit / Delete; each shows its type color, duration, type and ↻ if it repeats
 
-ab) ✅ DONE — dragging a block shows where it will land (dashed preview with its times); it always ends by 24:00; Esc or dropping outside a day cancels; a dropped block becomes a normal event (editable, keeps the block's repeat)
+ab) ✅ DONE — dragging a block shows where it will land (dashed preview with its times); it always ends by 24:00 (changed in bj: it can run into the next day); Esc or dropping outside a day cancels; a dropped block becomes a normal event (editable, keeps the block's repeat)
 
 ac) ✅ DONE — a date is selected by clicking its DD.MM; clicking it again, Esc or changing week unselects it
 
@@ -175,3 +175,9 @@ bg) ✅ DONE — event blocks are 60% solid today and fade with distance to 14% 
 bh) ✅ DONE — the number of days shown is togglable, 1 to 7 at once: a "7 days" pill with − / + next to Today, or keys 1–7 while the calendar is open (not while typing or with a pop-up open); remembered across reloads. A full week stays Monday-aligned; fewer days are a window starting on the selected date, else today if in view, else the current first day. ‹ › page by the shown count, Today starts the window on today (or shows this week at 7); the title becomes "16 – 18 Nov 2026" / "Mon 16 Nov 2026"; with 4 or fewer days the headers show the full weekday name; columns share the width, each column slot keeps its own hour position
 
 bi) ✅ DONE — the "7 days" label can be clicked and typed into (a digit 1–7 applies at once); event text grows as fewer days are shown (the --scale variables in src/styles/calendar.css): at 4–7 days the time stays above the title and the text grows only mildly (×1.09 at 4), so a 30-minute block still holds both lines; at 1–3 days time and title share one line and the text grows to ×1.32–×1.48; headers grow half as much; the 1-day view shows each event's description to the right of its title, wrapping and clipped to the block's height
+
+
+bj) ✅ DONE — a time block dropped near the end of a day runs on into the next one (a 4 h block at 22:00 → 22:00–02:00), as a typed end time already did: while dragging, the preview shows both parts with a dashed edge at midnight (the second one if that day is in view) and "22:00–02:00 (+1)"; the message after dropping says "until 02:00 the next day". A block with no fixed duration still lands inside the day, so its edges can be dragged; so does a 24-hour block
+
+
+bk) ✅ DONE — events can be dragged to another time or day in the day columns: the event keeps its length and snaps to 15 minutes (a sideways drag keeps an odd time like 09:10), a dashed preview shows where it lands with its new times, the original fades; near the end of a day it runs on into the next one. The wheel scrolls a column while dragging, and holding near its top / bottom edge scrolls it too. Esc, or dropping outside the days, puts it back. A repeating event moves in all its repeats (a daily one only changes its time). The message after the drop has an Undo. An event tied to a period can only land inside it (red preview elsewhere); one with no fixed duration stays inside a day. A plain click still opens the editor (src/calendar/moveEvent.js; the preview is shared with time blocks, dropPreview.js)
