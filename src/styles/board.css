@@ -75,7 +75,8 @@
   pointer-events:visibleStroke;cursor:pointer;
   transition:stroke .12s;
 }
-.arrow:hover{stroke:var(--accent-bright);filter:drop-shadow(0 0 4px color-mix(in srgb, var(--glow) 70%, transparent))}
+.arrow-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
+.arrow.hot{stroke:var(--accent-bright);filter:drop-shadow(0 0 4px color-mix(in srgb, var(--glow) 70%, transparent))}
 .arrow.sel{stroke:var(--accent-bright);filter:drop-shadow(0 0 5px color-mix(in srgb, var(--glow) 85%, transparent))}
 .a-handle{
   fill:var(--bg);stroke:var(--accent-bright);stroke-width:2;

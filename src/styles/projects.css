@@ -90,9 +90,7 @@
 .pj-ah path{fill:var(--dim)}
 .pj-ah.hot path{fill:var(--accent-bright)}
 .pj-arrow{cursor:pointer}
-.pj-arrow-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke}
 .pj-arrow .arrow{pointer-events:none}
-.pj-arrow:hover .arrow{stroke:var(--accent-bright);filter:drop-shadow(0 0 4px color-mix(in srgb, var(--glow) 70%, transparent))}
 .pj-board-stage.connecting,.pj-board-stage.connecting .pj-item{cursor:crosshair}
 .pj-item.link-from,.pj-item.link-to{outline:2px solid var(--accent);outline-offset:3px;box-shadow:var(--neon-strong)}
 

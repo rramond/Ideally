@@ -111,15 +111,17 @@ attachColorWheel(colorSwatch, () => activeColor, hex => {
 /* ---- arrows: { id, from, to, fromSide?, toSide? } — a side ('t' 'r' 'b' 'l') is set when
    that end was snapped to it by hand, else it sits on the facing side.
    Geometry: src/lib/arrows.js; dots, drawing and snapping: src/lib/connectors.js ---- */
-const linked = (x, y) => arrows.some(a => (a.from === x && a.to === y) || (a.from === y && a.to === x));
+const isLink = (a, x, y) => (a.from === x && a.to === y) || (a.from === y && a.to === x);
 function link({ from, fromSide, to, toSide }){
-  if (linked(from, to)) toast('Those two are already linked');
-  else {
-    arrows.push(pin(pin({ id: uid(), from, to }, 'from', fromSide), 'to', toSide));
-    saveArrows(); renderArrows();
-  }
+  /* two items are linked only once: drawing that arrow again moves the one there is */
+  let ar = arrows.find(a => isLink(a, from, to));
+  if (!ar) arrows.push(ar = { id: uid() });
+  Object.assign(ar, { from, to });
+  pin(pin(ar, 'from', fromSide), 'to', toSide);
+  saveArrows(); renderArrows(); renderHandles();
   setConnectMode(false);
 }
+let pointedArrow = null;      // the arrow under the pointer, lit up
 const links = connectors({
   stage,
   group: document.getElementById('arrow-connectors'),
@@ -130,8 +132,21 @@ const links = connectors({
   elOf: id => stickyEls[id],
   connecting: () => connectMode ? { id: connectFrom, side: connectSide } : null,
   onLink: link,
-  onTap(id, side){ setConnectMode(true); startConnect(id, side); }
+  onTap(id, side){ setConnectMode(true); startConnect(id, side); },
+  selected: () => !!selectedArrow,
+  onPoint(id){ pointedArrow = id; markArrows(); }
 });
+
+const isHot = id => id === selectedArrow || id === pointedArrow;
+/* light up the selected arrow and the one under the pointer */
+function markArrows(){
+  arrowPaths.querySelectorAll('.arrow').forEach(path => {
+    const id = path.dataset.arrow;
+    path.classList.toggle('sel', id === selectedArrow);
+    path.classList.toggle('hot', isHot(id));
+    path.setAttribute('marker-end', isHot(id) ? 'url(#arrowhead-hot)' : 'url(#arrowhead)');
+  });
+}
 
 export function renderArrows(){
   arrowPaths.innerHTML = '';
@@ -139,31 +154,35 @@ export function renderArrows(){
     const a = stickies.find(s => s.id === ar.from);
     const b = stickies.find(s => s.id === ar.to);
     if (!a || !b) return;
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('class', 'arrow' + (ar.id === selectedArrow ? ' sel' : ''));
-    path.setAttribute('d', arrowD(a, b, ar.fromSide, ar.toSide));
-    path.setAttribute('marker-end', ar.id === selectedArrow ? 'url(#arrowhead-hot)' : 'url(#arrowhead)');
-    path.dataset.id = ar.id;
-    path.addEventListener('mouseenter', () => path.setAttribute('marker-end', 'url(#arrowhead-hot)'));
-    path.addEventListener('mouseleave', () => {
-      if (ar.id !== selectedArrow) path.setAttribute('marker-end', 'url(#arrowhead)');
+    /* the line, under a wide invisible one that makes it easy to hit */
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const d = arrowD(a, b, ar.fromSide, ar.toSide);
+    ['arrow', 'arrow-hit'].forEach(cls => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('class', cls);
+      path.setAttribute('d', d);
+      path.dataset.arrow = ar.id;
+      g.appendChild(path);
     });
-    path.addEventListener('pointerdown', e => {
+    g.addEventListener('pointerdown', e => {
       e.stopPropagation();
+      if (connectMode) setConnectMode(false);
+      selectItem(null);
       selectedArrow = ar.id;
-      renderArrows(); renderHandles();
+      markArrows(); renderHandles();
     });
-    path.addEventListener('dblclick', e => {
+    g.addEventListener('dblclick', e => {
       e.stopPropagation();
       removeArrow(ar.id);
     });
-    arrowPaths.appendChild(path);
+    arrowPaths.appendChild(g);
   });
+  markArrows();
 }
 
 function updateArrows(){
-  arrowPaths.querySelectorAll('.arrow').forEach(path => {
-    const ar = arrows.find(x => x.id === path.dataset.id);
+  arrowPaths.querySelectorAll('[data-arrow]').forEach(path => {
+    const ar = arrows.find(x => x.id === path.dataset.arrow);
     if (!ar) return;
     const a = stickies.find(s => s.id === ar.from);
     const b = stickies.find(s => s.id === ar.to);
@@ -172,14 +191,12 @@ function updateArrows(){
   renderHandles();
 }
 
-/* ---- endpoint handles: drag to re-anchor an arrow ---- */
+/* ---- the selected arrow's ends: drag one to another side or item ---- */
 export function renderHandles(){
   arrowHandles.innerHTML = '';
-  if (!selectedArrow) return;
-  const ar = arrows.find(x => x.id === selectedArrow);
-  if (!ar) return;
-  const a = stickies.find(s => s.id === ar.from);
-  const b = stickies.find(s => s.id === ar.to);
+  const ar = selectedArrow && arrows.find(x => x.id === selectedArrow);
+  const a = ar && stickies.find(s => s.id === ar.from);
+  const b = ar && stickies.find(s => s.id === ar.to);
   if (!a || !b) return;
   const { p1, p2 } = sideAnchors(a, b, ar.fromSide, ar.toSide);
   [['from', p1], ['to', p2]].forEach(([end, p]) => {
@@ -195,8 +212,9 @@ export function renderHandles(){
 
 function startHandleDrag(e, ar, end, handle){
   e.stopPropagation();
+  if (e.button !== 0) return;
   handle.setPointerCapture(e.pointerId);
-  const path = arrowPaths.querySelector('[data-id="' + ar.id + '"]');
+  const paths = arrowPaths.querySelectorAll('[data-arrow="' + ar.id + '"]');
   const other = end === 'from' ? { id: ar.to, side: ar.toSide } : { id: ar.from, side: ar.fromSide };
   let at = null;       // where the end is now (connectors.js): snapped to an item's side, or loose
 
@@ -204,27 +222,29 @@ function startHandleDrag(e, ar, end, handle){
     at = links.track(clientToWorld(ev), other, end);
     if (!at) return;
     handle.setAttribute('cx', at.tip.x); handle.setAttribute('cy', at.tip.y);
-    if (path) path.setAttribute('d', at.d);
+    paths.forEach(path => path.setAttribute('d', at.d));
   };
-  const up = () => {
+  const up = ev => {
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', up);
+    handle.removeEventListener('pointercancel', up);
     links.clear();
-    const to = at && at.to;
+    const to = ev.type === 'pointerup' && at && at.to;
     if (to){
-      const dup = arrows.some(x => x.id !== ar.id &&
-        ((x.from === (end==='from'?to.id:ar.from) && x.to === (end==='to'?to.id:ar.to))));
-      if (!dup){ ar[end] = to.id; pin(ar, end, to.side); saveArrows(); }
+      if (arrows.some(x => x.id !== ar.id && isLink(x, to.id, other.id))) toast('Those two are already linked');
+      else { ar[end] = to.id; pin(ar, end, to.side); saveArrows(); }
     }
     renderArrows(); renderHandles();
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', up);
+  handle.addEventListener('pointercancel', up);
 }
 
 /* ---- connect mode ---- */
 function setConnectMode(on){
   connectMode = on;
+  if (on && selectedArrow){ selectedArrow = null; markArrows(); renderHandles(); }
   connectFrom = connectSide = null;
   links.reset();
   connectBtn.classList.toggle('on', on);
@@ -234,7 +254,7 @@ function setConnectMode(on){
 connectBtn.addEventListener('click', () => setConnectMode(!connectMode));
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape'){
-    links.cancel();
+    links.cancel(); links.clear();
     if (connectMode) setConnectMode(false);
     if (selectedArrow){ selectedArrow = null; renderArrows(); renderHandles(); }
     if (!document.activeElement.isContentEditable) selectItem(null);
@@ -305,6 +325,7 @@ function commitText(s, text){
 }
 
 function selectItem(id){
+  if (id && selectedArrow){ selectedArrow = null; markArrows(); renderHandles(); }
   if (selectedItem === id) return;
   selectedItem = id;
   Object.entries(stickyEls).forEach(([k, el]) => el.classList.toggle('selected', k === id));

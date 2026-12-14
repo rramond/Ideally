@@ -9,13 +9,20 @@ import { ARROW_GAP, SIDES, sidePoint, sidesOf, sideAnchors, sideAt, arrowD, poin
    - near an item the arrow's end snaps to the middle of the closest
      side and is pinned there; over the item's middle it takes the
      side facing the other item, and keeps following it
-   - the same snapping is used when a selected arrow's end is
+   - the same snapping is used when an existing arrow's end is
      dragged, and for the second click in Connect mode
+   - either dots or handles, never both: while an arrow is selected
+     the board draws handles on its two ends (dragging one moves it)
+     and hovering shows no dots; with none selected every side has its
+     dot, so any number of arrows can start from the same one
    opts: { stage, group (an SVG <g> in board coordinates), marker (the
      arrowhead's url), zoom(), toWorld(event), items() → [{ id, box }]
      bottom first, elOf(id), connecting() → null | { id, side } (id null
      while the first item is still to be picked),
-     onLink({ from, fromSide, to, toSide }), onTap(id, side) }
+     onLink({ from, fromSide, to, toSide }), onTap(id, side),
+     selected(): is an arrow selected, onPoint(id): the arrow under the
+     pointer, or null }
+   Arrows carry their id as data-arrow.
 ============================================================ */
 const SVGNS = 'http://www.w3.org/2000/svg';
 const DRAG_START = 5;      // px the pointer must move before a press on a dot becomes a drag
@@ -84,10 +91,17 @@ export function connectors(opts){
     target = el;
     if (target) target.classList.add('link-to');
   }
-  function clear(){
+  let pointed = null;
+  function point(arrow){
+    if (arrow === pointed) return;
+    pointed = arrow;
+    opts.onPoint(arrow);
+  }
+  function clearDrawing(){
     dots(null); light(null);
     ghost.removeAttribute('d');
   }
+  function clear(){ clearDrawing(); point(null); }
 
   /* one end of an arrow follows the pointer at p while the other stays on `fixed`
      { id, side }: snaps, lights up where it would land and returns
@@ -112,9 +126,13 @@ export function connectors(opts){
     if (c && c.id){
       const t = track(p, c);
       if (t) ghost.setAttribute('d', t.d);
+      point(null);
       return;
     }
     ghost.removeAttribute('d');
+    const ar = !c && e.target.closest && e.target.closest('[data-arrow]');
+    point(ar ? ar.dataset.arrow : null);
+    if (!c && opts.selected()){ clearDrawing(); return; }
     const hit = snap(p), dot = e.target.closest && e.target.closest('.c-dot');
     /* on a dot: that one; picking the first item in Connect mode: the side a click would take */
     dots(hit, dot ? dot.dataset.side : c && hit ? hit.side : null);
@@ -133,6 +151,7 @@ export function connectors(opts){
   };
   const onDown = e => {
     const dot = e.target.closest && e.target.closest('.c-dot');
+    if (e.target.closest && e.target.closest('.a-handle')){ clearDrawing(); return; }   // the board drags it
     if (!dot || e.button !== 0){ if (!press) clear(); return; }
     e.stopPropagation(); e.preventDefault();
     const a = document.activeElement;
