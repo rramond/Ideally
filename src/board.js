@@ -1,5 +1,6 @@
 import { store } from './lib/storage.js';
 import { uid, clamp, shade } from './lib/utils.js';
+import { toast, hideToast } from './lib/toast.js';
 import { attachColorWheel } from './colorWheel.js';
 import { sideAnchors, arrowD, pointBox } from './lib/arrows.js';
 import { sanitizeHtml, stripStyle, styleRange, rangeEvery, rangeStartElement, rgbToHex } from './lib/richText.js';
@@ -130,9 +131,7 @@ export function renderArrows(){
     });
     path.addEventListener('dblclick', e => {
       e.stopPropagation();
-      arrows = arrows.filter(x => x.id !== ar.id);
-      if (selectedArrow === ar.id) selectedArrow = null;
-      saveArrows(); renderArrows(); renderHandles();
+      removeArrow(ar.id);
     });
     arrowPaths.appendChild(path);
   });
@@ -235,13 +234,20 @@ document.addEventListener('keydown', e => {
       && !document.activeElement.isContentEditable){
     if (selectedArrow){
       e.preventDefault();
-      arrows = arrows.filter(x => x.id !== selectedArrow);
-      selectedArrow = null;
-      saveArrows(); renderArrows(); renderHandles();
+      removeArrow(selectedArrow);
     } else if (selectedItem){
       e.preventDefault();
       removeItem(selectedItem);
     }
+  }
+  /* Ctrl+Z brings back the last deletion; while typing it stays the text's own undo */
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z'
+      && document.getElementById('view-board').classList.contains('active')
+      && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)
+      && !document.activeElement.isContentEditable
+      && deleted.length){
+    e.preventDefault();
+    undoDelete();
   }
 });
 
@@ -418,12 +424,50 @@ function renderBoard(){
   renderArrows(); renderHandles();
 }
 
+/* ---- deleting, and undoing it (extras 2k) ----
+   Deletions are remembered newest last, until the page is reloaded; each entry holds
+   what went: { item, index, arrows } for a note / title, { arrows } for a lone arrow. */
+const MAX_UNDO = 50;
+const deleted = [];
+function remember(entry){
+  deleted.push(entry);
+  if (deleted.length > MAX_UNDO) deleted.shift();
+}
+
 function removeItem(id){
+  const index = stickies.findIndex(x => x.id === id);
+  if (index < 0) return;
+  const item = stickies[index];
   if (selectedItem === id) selectItem(null);
+  const gone = arrows.filter(a => a.from === id || a.to === id);
   stickies = stickies.filter(x => x.id !== id);
-  arrows = arrows.filter(a => a.from !== id && a.to !== id);
+  arrows = arrows.filter(a => !gone.includes(a));
   if (!arrows.some(a => a.id === selectedArrow)) selectedArrow = null;
   saveStickies(); saveArrows(); renderBoard();
+  const isTitle = item.type === 'title';
+  if (isTitle && !(item.text || '').trim()) return;   // a title never typed in: nothing to bring back
+  remember({ item, index, arrows: gone });
+  toast(isTitle ? 'Title deleted' : 'Note deleted', { label: 'Undo', run: undoDelete });
+}
+
+function removeArrow(id){
+  remember({ arrows: arrows.filter(x => x.id === id) });
+  arrows = arrows.filter(x => x.id !== id);
+  if (selectedArrow === id) selectedArrow = null;
+  hideToast();   // its Undo would now bring back the arrow, not the note it names
+  saveArrows(); renderArrows(); renderHandles();
+}
+
+function undoDelete(){
+  const last = deleted.pop();
+  if (!last) return;
+  hideToast();
+  if (last.item) stickies.splice(Math.min(last.index, stickies.length), 0, last.item);
+  /* an arrow returns unless the same two notes were connected again meanwhile */
+  arrows.push(...last.arrows.filter(a => !arrows.some(b =>
+    (b.from === a.from && b.to === a.to) || (b.from === a.to && b.to === a.from))));
+  saveStickies(); saveArrows(); renderBoard();
+  if (last.item) selectItem(last.item.id);
 }
 
 function beginEdit(text){
