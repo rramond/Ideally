@@ -2,9 +2,7 @@ Finished work is logged in [history/](history/) — one file per area (calendar,
 
 ### **Open**
 
-- **Vision board (extras 2k):** Undo after deleting a note.
-- **Calendar (extras av):** a time block dropped near the end of a day still stops at 24:00. It could continue into the next day, as a typed end time already does.
-- **Vision board + Projects:** add clipping to middle of note/file sides for connector arrows for satisfying/simple usage.
+Nothing open right now.
 
 ### **Future plans**
 
