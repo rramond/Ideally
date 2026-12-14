@@ -6,6 +6,7 @@ import { showContextMenu } from '../lib/contextMenu.js';
 import { segmentsOn, timeLabel, typeOf, colorsOf, periodOf, getEvent, saveEvent, deleteEvent, keepEvent, untieEvent, onEventsChange } from './events.js';
 import { openEventEditor } from './eventEditor.js';
 import { openDayDetails } from './dayDetails.js';
+import { startMove } from './moveEvent.js';
 import { periodsOn, periodsBetween, getPeriod, savePeriod, deletePeriod, onPeriodsChange, periodTint } from './periods.js';
 import { openPeriodEditor } from './periodEditor.js';
 import { anyPopupOpen } from '../lib/history.js';
@@ -292,7 +293,7 @@ function renderWeek(){
       de.textContent = e.description || '';
       block.title = (outside ? 'Outside ' + outside.name + ' — the period no longer covers this day (right-click to untie)\n'
                      : cancelled ? 'Cancelled by ' + cancelled.name + '\nClick to wash the cancelled events out of ' + cancelled.name + ' (right-click to edit)\n' : '') +
-                    timeLabel(e) + ' ' + e.title + ' (' + typeOf(e).name + ')' + (tie ? '\nDuring ' + tie.name : '') + (e.description ? '\n' + e.description : '');
+                    timeLabel(e) + ' ' + e.title + ' (' + typeOf(e).name + ')' + (tie ? '\nDuring ' + tie.name : '') + (e.description ? '\n' + e.description : '') + (cancelled && !outside ? '' : '\nClick to edit · drag to move');
       block.append(t, ti);
       if (e.description) block.appendChild(de);
       blockStyle(block, e, u);
@@ -314,6 +315,10 @@ function renderWeek(){
         if (suppressBlockClick){ suppressBlockClick = false; return; }
         cancelled && !outside ? washPeriod(cancelled) : openEventEditor({ event: getEvent(e.id) });
       });
+      /* drag it to another time or day */
+      block.addEventListener('pointerdown', pe => startMove(pe, {
+        event: e, cont, date: cont ? isoDate(addDays(d, -1)) : dStr, hourPx: () => hourPx, scrollHour
+      }));
       grid.appendChild(block);
     });
 
@@ -336,8 +341,7 @@ function renderWeek(){
       if (Math.abs(wheelAcc) < WHEEL_STEP) return;
       const dir = Math.sign(wheelAcc);
       wheelAcc = 0;
-      colScroll[i] = clamp(colScroll[i] + dir, 0, 24 - HOURS_VISIBLE);
-      body.scrollTo({ top: colScroll[i] * hourPx, behavior: 'smooth' });
+      scrollHour(body, dir);
     }, { passive: false });
     if (laneEnds.length){
       /* the periods' color bands above the header, one row per lane */
@@ -367,6 +371,13 @@ function renderWeek(){
   layoutStickers(weekEl);
   restoreScroll();
   updateNowLine();
+}
+
+/* scroll a day's column by one hour (dir: 1 later, -1 earlier) */
+function scrollHour(body, dir){
+  const i = body.parentElement.dataset.index;
+  colScroll[i] = clamp(colScroll[i] + dir, 0, 24 - HOURS_VISIBLE);
+  body.scrollTo({ top: colScroll[i] * hourPx, behavior: 'smooth' });
 }
 
 /* 2k: one day's slots of the roadmap row — a bar per lane where an item covers the
@@ -444,10 +455,9 @@ function startResize(pe, block, timeEl, ev, edge, start, end){
 }
 
 /* the half-hour slot under the cursor, for dropping a time block of `dur`
-   hours: { date, hour, grid, nextGrid } or null when not over a day's hours.
-   The block snaps to hour / half-hour rows and may run past midnight; nextGrid is
-   the next day's column (null when it isn't shown). With `sameDay`, or a full 24
-   hours long, it is kept inside the day instead. */
+   hours: { date, hour } or null when not over a day's hours.
+   The block snaps to hour / half-hour rows and may run past midnight; with
+   `sameDay`, or a full 24 hours long, it is kept inside the day instead. */
 export function slotAt(x, y, dur, sameDay = false){
   const target = document.elementFromPoint(x, y);
   const body = target && target.closest('#week .day-body');
@@ -455,9 +465,7 @@ export function slotAt(x, y, dur, sameDay = false){
   const grid = body.querySelector('.day-grid');
   const h = Math.floor((y - grid.getBoundingClientRect().top) / hourPx * 2) / 2;
   const latest = sameDay || dur >= 24 ? Math.max(0, Math.floor((24 - dur) * 2) / 2) : 23.5;
-  const date = body.parentElement.dataset.date;
-  const next = weekEl.querySelector('.day-col[data-date="' + isoDate(addDays(parseIso(date), 1)) + '"] .day-grid');
-  return { date, hour: clamp(h, 0, latest), grid, nextGrid: next };
+  return { date: body.parentElement.dataset.date, hour: clamp(h, 0, latest) };
 }
 
 /* clicking a ghost: a wave in the period's color rolls down from its date bar

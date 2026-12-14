@@ -79,6 +79,9 @@
 }
 .ev-block:hover{filter:brightness(1.18)}
 /* from a flexible time block: grips on the top / bottom edge resize it */
+/* being moved (moveEvent.js): faded where it was, a dashed preview (.tb-preview) where it would land */
+.ev-block.moving{opacity:.3}
+body.ev-dragging,body.ev-dragging *{cursor:grabbing !important;user-select:none}
 .ev-grip{position:absolute;left:0;right:0;height:7px;z-index:2;cursor:ns-resize}
 .ev-grip.top{top:-1px}
 .ev-grip.bottom{bottom:-1px}
@@ -185,6 +188,8 @@ body.tb-dragging,body.tb-dragging *{cursor:grabbing !important}
   box-shadow:0 0 10px color-mix(in srgb, color-mix(in srgb, var(--tc), var(--tc2, var(--tc))) 50%, transparent);
   transition:top .06s;
 }
+/* a tied event over a day outside its period: it can't land here */
+.ev-block.tb-preview.bad{border-color:var(--danger);background:color-mix(in srgb, var(--danger) 14%, transparent);box-shadow:none;opacity:.75}
 
 /* ============ DETAILS PANEL (3d) ============ */
 /* a selected date: the other days dim, its column gets bright glowing borders */

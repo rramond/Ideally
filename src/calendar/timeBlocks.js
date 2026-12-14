@@ -2,9 +2,10 @@ import { uid } from '../lib/utils.js';
 import { pad, parseIso, toHours, fromHours, endAfter } from '../lib/dates.js';
 import { toast } from '../lib/toast.js';
 import { showContextMenu } from '../lib/contextMenu.js';
-import { getBlocks, getBlock, deleteBlock, saveEvent, typeOf, paintColors, isOvernight, timeLabel, onEventsChange } from './events.js';
+import { getBlocks, getBlock, deleteBlock, saveEvent, typeOf, paintColors, isOvernight, onEventsChange } from './events.js';
 import { openBlockEditor } from './eventEditor.js';
 import { slotAt } from './calendar.js';
+import { dropPreview } from './dropPreview.js';
 
 /* ============================================================
    TIME BLOCKS (3c.2) — premade events with a fixed duration,
@@ -83,7 +84,7 @@ listEl.addEventListener('pointerdown', e => {
   if (!block) return;
   const x0 = e.clientX, y0 = e.clientY;
   const dur = block.flexible ? 1 : Math.min(24, toHours(block.duration));   // a flexible block lands as 1 hour
-  let ghost = null, preview = null, tail = null, slot = null;   // tail: the preview's part after midnight
+  let ghost = null, preview = null, slot = null;
 
   const startDrag = () => {
     item.classList.add('dragging');
@@ -93,27 +94,7 @@ listEl.addEventListener('pointerdown', e => {
     paintColors(ghost, block);
     ghost.textContent = block.title;
     document.body.appendChild(ghost);
-    preview = previewPart('');
-    tail = previewPart(' cont');
-  };
-  const previewPart = cls => {
-    const part = document.createElement('div');
-    part.className = 'ev-block tb-preview' + cls;
-    paintColors(part, block);
-    const time = document.createElement('span');
-    time.className = 'ev-time';
-    const title = document.createElement('span');
-    title.className = 'ev-title';
-    title.textContent = block.title;
-    part.append(time, title);
-    return part;
-  };
-  /* one part of the preview, over its column's hours from → to */
-  const showPart = (part, grid, from, to, label) => {
-    if (part.parentElement !== grid) grid.appendChild(part);
-    part.style.top = 'calc(var(--hour, 40px) * ' + from + ')';
-    part.style.height = 'calc(var(--hour, 40px) * ' + (to - from) + ' - 3px)';
-    part.firstChild.textContent = label;
+    preview = dropPreview(block);
   };
 
   const move = ev => {
@@ -125,16 +106,8 @@ listEl.addEventListener('pointerdown', e => {
     /* over a day the block snaps to the rows; anywhere else it follows the cursor */
     ghost.hidden = !!slot;
     ghost.style.transform = 'translate(' + (ev.clientX + 12) + 'px,' + (ev.clientY + 10) + 'px)';
-    if (slot){
-      const t = timesAt(slot.hour, dur), over = isOvernight(t), label = timeLabel(t);
-      preview.classList.toggle('to-next', over);
-      showPart(preview, slot.grid, slot.hour, over ? 24 : slot.hour + dur, label);
-      if (over && slot.nextGrid) showPart(tail, slot.nextGrid, 0, toHours(t.end), label);
-      else tail.remove();
-    } else {
-      preview.remove();
-      tail.remove();
-    }
+    if (slot) preview.show(slot.date, timesAt(slot.hour, dur));
+    else preview.clear();
   };
 
   const finish = drop => {
@@ -149,8 +122,7 @@ listEl.addEventListener('pointerdown', e => {
     item.classList.remove('dragging');
     document.body.classList.remove('tb-dragging');
     ghost.remove();
-    preview.remove();
-    tail.remove();
+    preview.clear();
     if (drop && slot) place(block, slot, dur);
   };
   const up = () => finish(true);
